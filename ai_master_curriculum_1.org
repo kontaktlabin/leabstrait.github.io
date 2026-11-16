@@ -1,0 +1,1848 @@
+#+TITLE: AI Master Curriculum: Stanford 14-Course Self-Study Wiki
+#+SUBTITLE: A living roadmap and lifelong notebook (Org-babel, drawers, tags, TODO states)
+#+AUTHOR: Your Name
+#+STARTUP: overview indent
+#+TODO: TODO(t) IN-PROGRESS(p) REVIEW(r) | DONE(d) ARCHIVED(a)
+# NOTE: Org's #+TAGS syntax takes bare names with optional fast-selection keys, not :colon: wrapping.
+# In headlines they appear as :math:code: etc. Tags used: math code theory llm vision gen_ai rl robotics paper.
+#+TAGS: math(m) code(c) theory(t) llm(l) vision(v) gen_ai(g) rl(r) robotics(o) paper(p)
+#+PROPERTY: header-args:python :session *ai-study* :results output :exports both :tangle no
+#+PROPERTY: header-args:emacs-lisp :tangle no
+#+PROPERTY: STATUS_ALL "Not Started" "In Progress" "Review" "Done" "Archived"
+#+COLUMNS: %38ITEM(Course) %TODO %COURSE_CODE(Code) %STATUS(Status) %Effort(Est. hrs){:}
+#+OPTIONS: toc:3 num:nil ^:{} tex:t
+#+LATEX_HEADER: \usepackage{amsmath,amssymb,bm}
+
+* How to Use This File                                                :meta:
+:PROPERTIES:
+:VISIBILITY: children
+:END:
+- *Course template.* Every course is a level-2 heading with the same shape:
+  1. =:PROPERTIES:= drawer (course code, prerequisites, status, resources)
+  2. Syllabus & Lecture Log
+  3. Core Concepts & Math Derivations
+  4. Executable Lab / Implementation
+  5. Paper Summaries & Reference Notes
+- *Workflow.* Mark a course ~IN-PROGRESS~ with =C-c C-t=. Tick modules with =C-c C-c=. Run a lab with =C-c C-c= inside the source block. All Python blocks share *one* session called =*ai-study*=, so variables persist from block to block.
+- *Namespacing.* Every lab prefixes its functions and variables with the course code (=cs221_=, =cs336_=, ...). Labs can run in any order without collisions. Delete a name with =del= if you want to reuse it.
+- *Math.* Write LaTeX between =$$ ... $$=. Preview inline with =C-c C-x C-l=.
+- *Cross-links.* Every course has a =:CUSTOM_ID:=, so =[[#cs229][CS229]]= jumps to it from anywhere in the file.
+- *Time tracking.* =C-c C-x C-i= clocks in and =C-c C-x C-o= clocks out. The dashboard below summarises the week.
+- *Growing the file.* Yank templates from the [[#appendix][Appendix]] into the "Paper Summaries" and "Syllabus & Lecture Log" sections.
+- *Link rot.* Course sites roll over each quarter. Re-check URLs when you start a course.
+
+** Recommended Emacs configuration (optional)
+#+BEGIN_SRC emacs-lisp
+;; Enable Python/shell/elisp in Org-babel and stop asking for confirmation on every C-c C-c
+(org-babel-do-load-languages
+ 'org-babel-load-languages
+ '((python . t) (emacs-lisp . t) (shell . t) (latex . t)))
+(setq org-confirm-babel-evaluate nil
+      org-src-fontify-natively t
+      org-src-tab-acts-natively t
+      org-startup-with-inline-images t
+      org-image-actual-width 600)
+
+;; Use a specific interpreter (e.g. a venv with torch):
+;; (setq org-babel-python-command "~/venvs/ai/bin/python")
+
+(setq org-todo-keyword-faces
+      '(("IN-PROGRESS" . (:foreground "orange" :weight bold))
+        ("REVIEW"      . (:foreground "deep sky blue" :weight bold))
+        ("ARCHIVED"    . (:foreground "gray50"))))
+
+;; Capture templates: C-c c p (paper), C-c c s (study session). Adjust the path.
+(setq org-capture-templates
+      '(("p" "Paper" entry
+         (file+headline "~/org/ai_master_curriculum.org" "Inbox: Papers")
+         "**** TODO %^{Title} :paper:\n:PROPERTIES:\n:AUTHORS: %^{Authors}\n:YEAR: %^{Year}\n:URL: %^{URL}\n:COURSE: %^{Course}\n:END:\n***** TL;DR\n%?\n***** Method / Key Equations\n***** Critique\n")
+        ("s" "Study session" entry
+         (file+headline "~/org/ai_master_curriculum.org" "Inbox: Session Logs")
+         "**** Session %U: %^{Topic}\n:LOGBOOK:\nCLOCK: %U\n:END:\n- Goal: %?\n- Notes:\n- Confusions:\n- Next actions:\n")))
+#+END_SRC
+
+* Global Setup & Environment                                          :code:
+:PROPERTIES:
+:CUSTOM_ID: setup
+:END:
+Run this block once per Emacs session. It starts =*ai-study*=, sets seeds and prints library versions.
+
+#+NAME: env-bootstrap
+#+BEGIN_SRC python
+import sys, random
+import numpy as np
+random.seed(0); np.random.seed(0)
+print("python", sys.version.split()[0], "| numpy", np.__version__)
+for mod in ("torch", "einops", "scipy", "matplotlib"):
+    try:
+        m = __import__(mod)
+        print(f"{mod:11s}", getattr(m, "__version__", "ok"))
+    except ImportError:
+        print(f"{mod:11s} MISSING  ->  pip install {mod}")
+try:
+    import torch
+    DEVICE = "cuda" if torch.cuda.is_available() else ("mps" if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available() else "cpu")
+    torch.manual_seed(0)
+    print("torch device:", DEVICE)
+except ImportError:
+    DEVICE = "cpu"
+#+END_SRC
+
+* Dashboard & Roadmap                                                  :meta:
+** Progress dashboard
+Refresh with =C-c C-c= on the =#+BEGIN:= line (or =C-c C-x C-u= to update every dynamic block).
+
+#+BEGIN: columnview :hlines 1 :maxlevel 2 :skip-empty-rows t :id global
+#+END:
+
+** Time spent this week
+#+BEGIN: clocktable :scope file :maxlevel 3 :block thisweek :compact t
+#+END:
+
+** Suggested order, dependencies and hour budget
+Recalculate the total with =C-c C-c= on the =#+TBLFM:= line.
+
+| Order | Course        | Track | Est. hrs | Depends on                      |
+|-------+---------------+-------+----------+---------------------------------|
+|     1 | CS229         |     1 |       60 | linear algebra, probability     |
+|     2 | CS221         |     1 |       40 | probability, programming        |
+|     3 | CS230         |     1 |       40 | CS229                           |
+|     4 | CS224N        |     2 |       60 | CS229, CS230                    |
+|     5 | CME295 / CS25 |     2 |       25 | CS224N (or parallel)            |
+|     6 | CS231N        |     3 |       60 | CS229, CS230                    |
+|     7 | CS234         |     4 |       55 | CS229, CS221                    |
+|     8 | CS336         |     2 |      100 | CS224N, CME295, PyTorch         |
+|     9 | CS236         |     3 |       70 | CS229, CS231N                   |
+|    10 | CS224R        |     4 |       60 | CS234, CS230                    |
+|    11 | CS224U        |     2 |       45 | CS224N                          |
+|    12 | CS229M        |     1 |       70 | CS229, real analysis            |
+|    13 | AA274A        |     4 |       50 | CS106A, CME100, CME106          |
+|    14 | AA228V        |     4 |       45 | probability, CS234 / decision-making |
+|-------+---------------+-------+----------+---------------------------------|
+| Total |               |       |          |                                 |
+#+TBLFM: @>$4=vsum(@I..@II)
+
+** Dependency sketch (Graphviz, optional)
+Needs =dot= installed. Run with =C-c C-c=. Results go to =figs/dependencies.png=.
+#+BEGIN_SRC dot :file figs/dependencies.png :results file :exports results :session nil :eval query
+digraph G {
+  rankdir=LR; node [shape=box, style=rounded];
+  CS229 -> CS230 -> CS224N -> CME295 -> CS336;
+  CS224N -> CS224U;
+  CS230 -> CS231N -> CS236;
+  CS229 -> CS221; CS221 -> CS234 -> CS224R;
+  CS229 -> CS229M;
+  CS234 -> AA228V;
+  CS231N -> AA274A;
+}
+#+END_SRC
+
+* Track 1: Core AI, ML & Deep Learning Foundations                  :theory:
+:PROPERTIES:
+:VISIBILITY: children
+:END:
+
+** TODO CS221: Artificial Intelligence: Principles and Techniques :theory:code:
+:PROPERTIES:
+:CUSTOM_ID: cs221
+:COURSE_CODE: CS221
+:PREREQUISITES: Programming (CS106B/CS107 level), probability (CS109), linear algebra (MATH 51)
+:STATUS: Not Started
+:RESOURCES: Course site (cs221.stanford.edu), lecture notes and slides, Russell & Norvig "AI: A Modern Approach", Poole & Mackworth "AI: Foundations of Computational Agents"
+:Effort: 40:00
+:END:
+- Course site: [[https://cs221.stanford.edu][cs221.stanford.edu]]
+- Videos (Stanford Online, YouTube search): [[https://www.youtube.com/results?search_query=Stanford+Online+CS221+Artificial+Intelligence][CS221 lectures]]
+
+*** Syllabus & Lecture Log [0/9]
+- [ ] Foundations: reflex models, linear predictors, loss minimisation, SGD, features
+- [ ] Neural networks, differentiable programming, backprop, k-means
+- [ ] Search: tree search, DFS/BFS/DP, uniform-cost search, A*, consistent heuristics, relaxation
+- [ ] Markov decision processes: policy evaluation, value iteration, Bellman equations
+- [ ] Reinforcement learning: Monte Carlo, SARSA, Q-learning, function approximation
+- [ ] Games: minimax, alpha-beta pruning, expectimax, evaluation functions, TD learning
+- [ ] Constraint satisfaction: backtracking, arc consistency, beam search, local search
+- [ ] Bayesian networks: inference, HMMs, particle filtering, learning
+- [ ] Logic: propositional and first-order logic, resolution, Horn clauses
+
+*** Core Concepts & Math Derivations
+- *A\* optimality.* Prove that a consistent heuristic implies the first time A* pops a node, it has found the optimal path to it.
+  $$ h(s) \le \mathrm{Cost}(s,a) + h(\mathrm{Succ}(s,a)) \;\Longrightarrow\; \text{reweighted costs } \mathrm{Cost}'(s,a) = \mathrm{Cost}(s,a) + h(s') - h(s) \ge 0 $$
+- *Bellman equations.* Derive $V_\pi$ and $Q_\pi$ recursively, then show that value iteration is a $\gamma$-contraction.
+  $$ V_\pi(s) = \sum_{s'} T(s,\pi(s),s')\big[\mathrm{Reward}(s,\pi(s),s') + \gamma V_\pi(s')\big] $$
+- *Minimax and alpha-beta.* Show that pruning preserves the minimax value. Give the best-case complexity $O(b^{d/2})$.
+- *Inference in Bayesian networks.* Derive the forward-backward recursion for HMMs.
+  $$ \alpha_t(h) \propto p(e_t \mid h)\sum_{h'}\alpha_{t-1}(h')\,p(h \mid h') $$
+- *Loss minimisation.* Derive the gradient of hinge and logistic loss for a linear predictor.
+  $$ \mathcal{L}(\mathbf{w}) = \frac{1}{n}\sum_{i=1}^n \ell\big(\mathbf{w}\cdot\phi(x_i), y_i\big) + \lambda\lVert \mathbf{w}\rVert^2 $$
+
+*** Executable Lab / Implementation
+A* on a grid maze with a consistency check. A zero heuristic recovers uniform-cost search (UCS), so you can compare node expansions.
+
+#+NAME: cs221-astar
+#+BEGIN_SRC python
+import heapq, itertools
+
+class GridSearchProblem:
+    """Search problem: states are (row, col); actions are 4-neighbour moves with unit cost."""
+    def __init__(self, grid, start, goal):
+        self.grid, self.start, self.goal = grid, start, goal
+        self.R, self.C = len(grid), len(grid[0])
+    def start_state(self): return self.start
+    def is_end(self, s): return s == self.goal
+    def succ_and_cost(self, s):
+        r, c = s
+        for dr, dc, name in ((-1, 0, "N"), (1, 0, "S"), (0, -1, "W"), (0, 1, "E")):
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < self.R and 0 <= nc < self.C and self.grid[nr][nc] != "#":
+                yield name, (nr, nc), 1.0
+
+def cs221_a_star(problem, h=lambda s: 0.0):
+    """A*: pop the lowest f = g + h. With h == 0 this is exactly uniform-cost search (UCS)."""
+    tie = itertools.count()                       # break heap ties without comparing states
+    start = problem.start_state()
+    frontier = [(h(start), next(tie), 0.0, start)]
+    best_g, parent, expanded = {start: 0.0}, {start: None}, 0
+    while frontier:
+        f, _, g, s = heapq.heappop(frontier)
+        if g > best_g.get(s, float("inf")):       # stale heap entry
+            continue
+        expanded += 1
+        if problem.is_end(s):
+            actions, cur = [], s
+            while parent[cur] is not None:
+                prev, a = parent[cur]
+                actions.append(a)
+                cur = prev
+            return g, actions[::-1], expanded
+        for a, ns, cost in problem.succ_and_cost(s):
+            ng = g + cost
+            if ng < best_g.get(ns, float("inf")):
+                best_g[ns], parent[ns] = ng, (s, a)
+                heapq.heappush(frontier, (ng + h(ns), next(tie), ng, ns))
+    return float("inf"), None, expanded
+
+cs221_maze = [
+    "S..#......",
+    ".#.#.####.",
+    ".#...#....",
+    ".####.#.##",
+    "......#...",
+    ".######.#.",
+    "........#G",
+]
+cs221_find = lambda ch: next((r, row.index(ch)) for r, row in enumerate(cs221_maze) if ch in row)
+cs221_prob = GridSearchProblem(cs221_maze, cs221_find("S"), cs221_find("G"))
+cs221_goal = cs221_prob.goal
+cs221_manhattan = lambda s: abs(s[0] - cs221_goal[0]) + abs(s[1] - cs221_goal[1])
+
+# Consistency: h(s) <= cost(s, s') + h(s') on every edge  =>  A* is optimal and never re-expands a node
+cs221_states = [(r, c) for r in range(cs221_prob.R) for c in range(cs221_prob.C) if cs221_maze[r][c] != "#"]
+cs221_consistent = all(cs221_manhattan(s) <= cost + cs221_manhattan(s2)
+                       for s in cs221_states for _, s2, cost in cs221_prob.succ_and_cost(s))
+cost_ucs, path_ucs, n_ucs = cs221_a_star(cs221_prob)
+cost_a, path_a, n_a = cs221_a_star(cs221_prob, cs221_manhattan)
+assert cost_ucs == cost_a, "A* with an admissible h must match UCS cost"
+print(f"manhattan consistent: {cs221_consistent}")
+print(f"UCS : cost={cost_ucs:.0f}, expanded={n_ucs}")
+print(f"A*  : cost={cost_a:.0f}, expanded={n_a}")
+print("path:", "".join(path_a))
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+** TODO CS229: Machine Learning                                :math:theory:code:
+:PROPERTIES:
+:CUSTOM_ID: cs229
+:COURSE_CODE: CS229
+:PREREQUISITES: Linear algebra, multivariable calculus, probability (CS109 level), Python/NumPy
+:STATUS: Not Started
+:RESOURCES: Course site (cs229.stanford.edu), Ng's lecture notes, Murphy "Probabilistic Machine Learning", Bishop PRML, Hastie et al. ESL
+:Effort: 60:00
+:END:
+- Course site: [[https://cs229.stanford.edu][cs229.stanford.edu]]
+- Videos (Stanford Online, YouTube search): [[https://www.youtube.com/results?search_query=Stanford+Online+CS229+Machine+Learning][CS229 lectures]]
+
+*** Syllabus & Lecture Log [0/9]
+- [ ] Supervised learning: linear regression, normal equations, LMS, locally weighted regression
+- [ ] Classification: logistic regression, Newton's method, perceptron, exponential family, GLMs, softmax
+- [ ] Generative models: GDA, Naive Bayes, Laplace smoothing
+- [ ] Kernels and SVMs: functional/geometric margin, Lagrange duality, kernel trick, SMO
+- [ ] Learning theory: bias-variance, regularisation, cross-validation, uniform convergence, VC dimension
+- [ ] Unsupervised learning: k-means, mixtures of Gaussians, EM, factor analysis
+- [ ] PCA, ICA and other dimensionality reduction
+- [ ] Neural networks and backpropagation, practical deep learning advice
+- [ ] Reinforcement learning basics (MDPs, value/policy iteration, LQR, policy gradient) and error analysis
+
+*** Core Concepts & Math Derivations
+- *Normal equations and MLE view.* Show that least squares is the MLE under Gaussian noise.
+  $$ \hat{\theta} = (X^\top X)^{-1}X^\top y \quad\Longleftrightarrow\quad \arg\max_\theta \sum_i \log \mathcal{N}(y_i \mid \theta^\top x_i, \sigma^2) $$
+- *GLMs.* Derive the exponential-family form, then show how linear, logistic and softmax regression all arise from it.
+  $$ p(y;\eta) = b(y)\exp\big(\eta^\top T(y) - a(\eta)\big) $$
+- *Soft-margin SVM duality.* Derive the dual and the KKT conditions.
+  $$ \max_{\alpha}\; \sum_i\alpha_i - \tfrac12\sum_{i,j}\alpha_i\alpha_j y_i y_j K(x_i,x_j) \quad\text{s.t. } 0\le\alpha_i\le C,\ \sum_i\alpha_i y_i = 0 $$
+- *EM as coordinate ascent on the ELBO.* Prove monotone improvement of the log-likelihood.
+  $$ \ell(\theta) \;\ge\; \sum_i \sum_{z} Q_i(z)\log\frac{p(x_i,z;\theta)}{Q_i(z)} $$
+- *Bias-variance decomposition.* Derive it for squared loss.
+  $$ \mathbb{E}\big[(y-\hat f(x))^2\big] = \mathrm{Bias}^2 + \mathrm{Var} + \sigma^2 $$
+
+*** Executable Lab / Implementation
+EM for a full-covariance Gaussian mixture from scratch. It asserts that the log-likelihood never decreases.
+
+#+NAME: cs229-gmm-em
+#+BEGIN_SRC python
+import numpy as np
+
+def cs229_gmm_em(X, K, n_iter=200, tol=1e-9, seed=0):
+    """EM for a full-covariance Gaussian mixture. Returns (pi, mu, Sigma, responsibilities, log-lik history)."""
+    rng = np.random.default_rng(seed)
+    n, d = X.shape
+    mu = X[rng.choice(n, K, replace=False)]
+    Sigma = np.stack([np.cov(X.T) + 1e-6 * np.eye(d)] * K)
+    pi = np.full(K, 1.0 / K)
+
+    def log_gauss(X, m, S):
+        L = np.linalg.cholesky(S)
+        z = np.linalg.solve(L, (X - m).T)                     # whitened residuals, d x n
+        return -0.5 * (z ** 2).sum(0) - np.log(np.diag(L)).sum() - 0.5 * d * np.log(2 * np.pi)
+
+    ll_hist = []
+    for it in range(n_iter):
+        # E-step: w_ik = p(z=k | x_i; theta) via log-sum-exp
+        log_p = np.stack([np.log(pi[k]) + log_gauss(X, mu[k], Sigma[k]) for k in range(K)], axis=1)
+        m = log_p.max(1, keepdims=True)
+        lse = m + np.log(np.exp(log_p - m).sum(1, keepdims=True))
+        w = np.exp(log_p - lse)
+        ll_hist.append(lse.sum())
+        # M-step: closed-form weighted MLE
+        Nk = w.sum(0)
+        pi = Nk / n
+        mu = (w.T @ X) / Nk[:, None]
+        for k in range(K):
+            D = X - mu[k]
+            Sigma[k] = (w[:, k, None] * D).T @ D / Nk[k] + 1e-6 * np.eye(d)
+        if it > 0 and abs(ll_hist[-1] - ll_hist[-2]) < tol * abs(ll_hist[-2]):
+            break
+    return pi, mu, Sigma, w, np.array(ll_hist)
+
+cs229_rng = np.random.default_rng(42)
+cs229_true_mu = np.array([[0.0, 0.0], [5.0, 5.0], [-4.0, 6.0]])
+cs229_X = np.vstack([cs229_rng.multivariate_normal(m, c * np.eye(2), 300)
+                     for m, c in zip(cs229_true_mu, (1.0, 1.5, 0.7))])
+cs229_pi, cs229_mu, cs229_Sigma, cs229_w, cs229_ll = cs229_gmm_em(cs229_X, K=3)
+assert np.all(np.diff(cs229_ll) > -1e-6), "EM log-likelihood must be monotone non-decreasing"
+print(f"EM iterations: {len(cs229_ll)},  final log-lik: {cs229_ll[-1]:.2f}")
+print("mixing weights:", np.round(np.sort(cs229_pi), 3))
+print("recovered means (sorted by x):\n", np.round(cs229_mu[np.argsort(cs229_mu[:, 0])], 2))
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+** TODO CS230: Deep Learning                                          :code:
+:PROPERTIES:
+:CUSTOM_ID: cs230
+:COURSE_CODE: CS230
+:PREREQUISITES: [[#cs229][CS229]] or equivalent ML basics, Python, linear algebra
+:STATUS: Not Started
+:RESOURCES: Course site (cs230.stanford.edu), deeplearning.ai specialisation, Goodfellow et al. "Deep Learning", Zhang et al. "Dive into Deep Learning"
+:Effort: 40:00
+:END:
+- Course site: [[https://cs230.stanford.edu][cs230.stanford.edu]]
+- Videos (Stanford Online, YouTube search): [[https://www.youtube.com/results?search_query=Stanford+Online+CS230+Deep+Learning][CS230 lectures]]
+
+*** Syllabus & Lecture Log [0/8]
+- [ ] Neural network basics: logistic regression as a neuron, vectorisation, forward/backward propagation
+- [ ] Shallow and deep networks, initialisation, activation functions
+- [ ] Improving deep networks: regularisation (L2, dropout), normalisation, optimisers (momentum, RMSProp, Adam), hyperparameter tuning
+- [ ] Structuring ML projects: train/dev/test splits, error analysis, transfer and multi-task learning
+- [ ] CNNs: convolutions, ResNets, Inception, detection (YOLO), face recognition, neural style transfer
+- [ ] Sequence models: RNN, GRU, LSTM, attention, Transformers
+- [ ] Adversarial examples, GANs, interpretability
+- [ ] Deep RL overview, generative AI/agents, and career/project advice
+
+*** Core Concepts & Math Derivations
+- *Backprop in matrix form.* Derive $dW^{[l]}$, $db^{[l]}$, $dA^{[l-1]}$ for a layer, then vectorise over a batch.
+  $$ dZ^{[l]} = dA^{[l]} \odot g'^{[l]}(Z^{[l]}), \qquad dW^{[l]} = \tfrac1m\, dZ^{[l]} A^{[l-1]\top} $$
+- *Why He/Xavier initialisation?* Show that variance is preserved when $\mathrm{Var}(W)=2/n_{\mathrm{in}}$ for ReLU.
+- *Batch norm.* Derive the backward pass through the normalise-scale-shift op.
+  $$ \hat z = \frac{z-\mu_B}{\sqrt{\sigma_B^2+\epsilon}}, \qquad y = \gamma\hat z + \beta $$
+- *Adam.* Write the update and prove why bias correction is needed.
+  $$ \theta_{t+1} = \theta_t - \alpha\,\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon} $$
+- *Inverted dropout.* Show that rescaling by $1/p$ keeps $\mathbb{E}[a]$ unchanged at test time.
+
+*** Executable Lab / Implementation
+A NumPy MLP with hand-written backprop, a numerical gradient check, He init and Adam.
+
+#+NAME: cs230-mlp
+#+BEGIN_SRC python
+import numpy as np
+
+class cs230_MLP:
+    """ReLU MLP + softmax cross-entropy with hand-written backprop (He init, optional L2)."""
+    def __init__(self, sizes, seed=0):
+        rng = np.random.default_rng(seed)
+        self.W = [rng.standard_normal((m, n)) * np.sqrt(2.0 / m) for m, n in zip(sizes[:-1], sizes[1:])]
+        self.b = [np.zeros(n) for n in sizes[1:]]
+    def params(self): return self.W + self.b            # same array objects -> in-place updates work
+    def forward(self, X):
+        caches, A = [], X
+        for l, (W, b) in enumerate(zip(self.W, self.b)):
+            Z = A @ W + b
+            caches.append((A, Z))
+            A = np.maximum(Z, 0) if l < len(self.W) - 1 else Z
+        return A, caches
+    def loss_and_grads(self, X, y, l2=0.0):
+        logits, caches = self.forward(X)
+        n = X.shape[0]
+        z = logits - logits.max(1, keepdims=True)
+        logp = z - np.log(np.exp(z).sum(1, keepdims=True))
+        loss = -logp[np.arange(n), y].mean() + 0.5 * l2 * sum((W ** 2).sum() for W in self.W)
+        dZ = np.exp(logp)
+        dZ[np.arange(n), y] -= 1
+        dZ /= n                                          # dL/dlogits = (softmax - onehot) / n
+        gW, gb = [None] * len(self.W), [None] * len(self.W)
+        for l in reversed(range(len(self.W))):
+            A_prev, _ = caches[l]
+            gW[l] = A_prev.T @ dZ + l2 * self.W[l]
+            gb[l] = dZ.sum(0)
+            if l > 0:
+                dZ = (dZ @ self.W[l].T) * (caches[l - 1][1] > 0)   # ReLU mask
+        return loss, gW + gb
+
+def cs230_grad_check(net, X, y, eps=1e-6):
+    _, grads = net.loss_and_grads(X, y)
+    worst = 0.0
+    for p, g in zip(net.params(), grads):
+        for idx in np.ndindex(*p.shape):
+            old = p[idx]
+            p[idx] = old + eps; lp, _ = net.loss_and_grads(X, y)
+            p[idx] = old - eps; lm, _ = net.loss_and_grads(X, y)
+            p[idx] = old
+            num = (lp - lm) / (2 * eps)
+            worst = max(worst, abs(num - g[idx]) / max(1e-8, abs(num) + abs(g[idx])))
+    return worst
+
+def cs230_adam_train(net, X, y, epochs=1500, lr=1e-2, b1=0.9, b2=0.999, eps=1e-8, l2=1e-4):
+    ms = [np.zeros_like(p) for p in net.params()]
+    vs = [np.zeros_like(p) for p in net.params()]
+    for t in range(1, epochs + 1):
+        loss, grads = net.loss_and_grads(X, y, l2)
+        for p, g, m, v in zip(net.params(), grads, ms, vs):
+            m *= b1; m += (1 - b1) * g
+            v *= b2; v += (1 - b2) * g ** 2
+            p -= lr * (m / (1 - b1 ** t)) / (np.sqrt(v / (1 - b2 ** t)) + eps)
+    return loss
+
+def cs230_spiral(n=100, K=3, seed=1):
+    rng = np.random.default_rng(seed)
+    X, y = np.zeros((n * K, 2)), np.zeros(n * K, dtype=int)
+    for k in range(K):
+        r = np.linspace(0.05, 1, n)
+        t = np.linspace(k * 4, (k + 1) * 4, n) + rng.standard_normal(n) * 0.2
+        X[n * k:n * (k + 1)] = np.c_[r * np.sin(t), r * np.cos(t)]
+        y[n * k:n * (k + 1)] = k
+    return X, y
+
+cs230_X, cs230_y = cs230_spiral()
+print("gradient-check worst relative error:",
+      f"{cs230_grad_check(cs230_MLP([2, 5, 4, 3], seed=1), cs230_X[:20], cs230_y[:20]):.2e}")
+cs230_net = cs230_MLP([2, 64, 64, 3], seed=0)
+cs230_final = cs230_adam_train(cs230_net, cs230_X, cs230_y)
+cs230_acc = (cs230_net.forward(cs230_X)[0].argmax(1) == cs230_y).mean()
+print(f"final loss {cs230_final:.4f} | train accuracy {cs230_acc:.3f}")
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+** TODO CS229M: Machine Learning Theory                             :math:theory:
+:PROPERTIES:
+:CUSTOM_ID: cs229m
+:COURSE_CODE: CS229M (cross-listed STATS214)
+:PREREQUISITES: MATH 51, STATS 117 (probability), [[#cs229][CS229]] or STATS 315A. Comfort with real analysis and convex optimisation
+:STATUS: Not Started
+:RESOURCES: Course site (web.stanford.edu/class/stats214), Wainwright "High-Dimensional Statistics", Shalev-Shwartz & Ben-David "Understanding Machine Learning", Boyd & Vandenberghe "Convex Optimization", Percy Liang's older CS229T notes
+:Effort: 70:00
+:END:
+- Course site: [[https://web.stanford.edu/class/stats214][web.stanford.edu/class/stats214]] (cross-listed as STATS214)
+- Videos (YouTube search; availability varies by offering): [[https://www.youtube.com/results?search_query=Stanford+CS229M+Machine+Learning+Theory][CS229M lectures]]
+
+*** Syllabus & Lecture Log [0/9]
+- [ ] Supervised learning setup, ERM, asymptotic analysis
+- [ ] Concentration inequalities (Hoeffding, Bernstein, sub-Gaussian/sub-exponential)
+- [ ] Uniform convergence: finite classes, Rademacher complexity, VC dimension
+- [ ] Covering numbers, chaining and Dudley's integral
+- [ ] Regularisation and kernel methods (RKHS, representer theorem)
+- [ ] Online learning and regret (mirror descent, FTRL)
+- [ ] Optimisation theory: SGD, convex and non-convex convergence, landscapes
+- [ ] Deep learning theory: implicit bias, NTK, double descent, benign overfitting
+- [ ] Unsupervised/spectral methods (method of moments, tensor decomposition, if covered)
+
+*** Core Concepts & Math Derivations
+- *Symmetrisation.* Show that the uniform deviation is controlled by Rademacher complexity.
+  $$ \mathbb{E}\sup_{f\in\mathcal F}\big(L(f)-\hat L_S(f)\big) \;\le\; 2\,\mathfrak{R}_n(\mathcal F), \qquad \mathfrak{R}_n(\mathcal F)=\mathbb{E}_{S,\sigma}\sup_f \tfrac1n\sum_i\sigma_i f(z_i) $$
+- *Massart's finite class lemma.* Prove it with the sub-Gaussian MGF bound.
+  $$ \hat{\mathfrak{R}}_S(\mathcal F) \le \frac{\max_f \lVert f(S)\rVert_2\sqrt{2\log|\mathcal F|}}{n} $$
+- *VC and Sauer-Shelah.* Derive the growth-function bound $\Pi_{\mathcal F}(n)\le (en/d)^d$ and the resulting sample complexity.
+- *McDiarmid / bounded differences.* Derive the high-probability generalisation bound from the expected bound.
+- *SGD convergence.* Prove an $O(1/\sqrt T)$ rate for convex Lipschitz losses, and $O(1/T)$ for strongly convex losses.
+  $$ \mathbb{E}\big[f(\bar w_T)\big]-f(w^\star) \le \frac{\lVert w_0-w^\star\rVert^2}{2\eta T}+\frac{\eta G^2}{2} $$
+
+*** Executable Lab / Implementation
+Monte Carlo estimate of empirical Rademacher complexity for norm-bounded linear classes. It is compared with the analytic bound, the $1/\sqrt n$ scaling and Massart's lemma.
+
+#+NAME: cs229m-rademacher
+#+BEGIN_SRC python
+import numpy as np
+
+def cs229m_emp_rademacher_l2(X, B, n_mc=4000, seed=0):
+    """Empirical Rademacher complexity of {x -> <w,x> : ||w||_2 <= B}:  (B/n) E_sigma ||sum_i sigma_i x_i||_2."""
+    rng = np.random.default_rng(seed)
+    n = X.shape[0]
+    sig = rng.choice([-1.0, 1.0], size=(n_mc, n))
+    return B / n * np.linalg.norm(sig @ X, axis=1).mean()
+
+def cs229m_linear_bound(X, B):
+    """Jensen upper bound: B * sqrt(mean ||x_i||^2) / sqrt(n)."""
+    n = X.shape[0]
+    return B * np.sqrt((X ** 2).sum(1).mean() / n)
+
+def cs229m_massart_bound(F_vals):
+    """Massart finite-class lemma. F_vals: (|F|, n) matrix of f(x_i)."""
+    M, n = F_vals.shape
+    return np.sqrt(2 * np.log(M)) * np.sqrt((F_vals ** 2).sum(1)).max() / n
+
+cs229m_rng = np.random.default_rng(0)
+cs229m_ns = np.array([25, 50, 100, 200, 400, 800, 1600])
+cs229m_emp, cs229m_bound = [], []
+for n in cs229m_ns:
+    X = cs229m_rng.standard_normal((n, 20)); X /= np.linalg.norm(X, axis=1, keepdims=True)   # ||x||_2 = 1
+    cs229m_emp.append(cs229m_emp_rademacher_l2(X, B=1.0)); cs229m_bound.append(cs229m_linear_bound(X, 1.0))
+cs229m_emp, cs229m_bound = np.array(cs229m_emp), np.array(cs229m_bound)
+cs229m_slope = np.polyfit(np.log(cs229m_ns), np.log(cs229m_emp), 1)[0]
+assert np.all(cs229m_emp <= cs229m_bound + 1e-3) and abs(cs229m_slope + 0.5) < 0.1
+print("n         :", cs229m_ns)
+print("R_S (MC)  :", np.round(cs229m_emp, 4))
+print("bound     :", np.round(cs229m_bound, 4))
+print(f"log-log slope = {cs229m_slope:.3f}  (theory: -0.5)")
+
+# Finite class: 50 random +/-1 'classifiers' on n=200 points
+cs229m_F = cs229m_rng.choice([-1.0, 1.0], size=(50, 200))
+cs229m_sig = cs229m_rng.choice([-1.0, 1.0], size=(20000, 200))
+print(f"finite class: R_S = {(cs229m_sig @ cs229m_F.T).max(1).mean() / 200:.4f} <= Massart {cs229m_massart_bound(cs229m_F):.4f}")
+
+# Uniform-convergence gap for a 1-Lipschitz loss in [0,1]:  gap <= 2 L R_n + sqrt(log(1/delta) / 2n)
+cs229m_delta = 0.05
+for n, r in zip(cs229m_ns, cs229m_emp):
+    print(f"n={n:5d}  gap bound = {2 * 1.0 * r + np.sqrt(np.log(1 / cs229m_delta) / (2 * n)):.3f}")
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+* Track 2: NLP, LLMs, & Transformers                                  :llm:
+:PROPERTIES:
+:VISIBILITY: children
+:END:
+
+** TODO CS224N: Natural Language Processing with Deep Learning       :llm:code:
+:PROPERTIES:
+:CUSTOM_ID: cs224n
+:COURSE_CODE: CS224N
+:PREREQUISITES: Python proficiency, calculus and linear algebra, basic probability, [[#cs229][CS229]]-level ML, [[#cs230][CS230]]-level deep learning
+:STATUS: Not Started
+:RESOURCES: Course site (web.stanford.edu/class/cs224n), Jurafsky & Martin "Speech and Language Processing" (3rd ed. draft), Goldberg "Neural Network Methods for NLP", Hugging Face course
+:Effort: 60:00
+:END:
+- Course site: [[https://web.stanford.edu/class/cs224n/][web.stanford.edu/class/cs224n]]
+- Videos (Stanford Online, YouTube search): [[https://www.youtube.com/results?search_query=Stanford+CS224N+Natural+Language+Processing+with+Deep+Learning][CS224N lectures]]
+
+*** Syllabus & Lecture Log [0/10]
+- [ ] Word vectors: word2vec (skip-gram, CBOW), GloVe, evaluation
+- [ ] Neural net basics, backprop, dependency parsing
+- [ ] Language modelling and RNNs, vanishing gradients, LSTM/GRU
+- [ ] Seq2seq, machine translation, attention
+- [ ] Self-attention and the Transformer
+- [ ] Pretraining: BERT, GPT, T5, subword tokenisation
+- [ ] Post-training: instruction tuning, RLHF, prompting, in-context learning, reasoning
+- [ ] Question answering, retrieval, natural language generation and decoding
+- [ ] Efficient adaptation (LoRA), model analysis and interpretability
+- [ ] Multimodality, ethics/bias, and the final project
+
+*** Core Concepts & Math Derivations
+- *Skip-gram with negative sampling.* Derive the gradients wrt centre, context and negative vectors.
+  $$ J = -\log\sigma(u_o^\top v_c)-\sum_{k=1}^K \log\sigma(-u_k^\top v_c) $$
+- *Naive softmax gradient.* Show that the gradient is observed minus expected context vector.
+  $$ \frac{\partial J}{\partial v_c} = -u_o + \sum_{w} P(w\mid c)\,u_w $$
+- *Why RNNs forget.* Analyse the Jacobian product $\prod_t \partial h_t/\partial h_{t-1}$ and its spectral radius.
+- *Scaled dot-product attention.* Show why we divide by $\sqrt{d_k}$ (variance of $q^\top k$).
+  $$ \mathrm{Attn}(Q,K,V)=\mathrm{softmax}\!\Big(\tfrac{QK^\top}{\sqrt{d_k}}\Big)V $$
+- *Perplexity.* Relate it to cross-entropy.
+  $$ \mathrm{PPL} = \exp\Big(-\tfrac1T\sum_t \log p(w_t\mid w_{<t})\Big) $$
+
+*** Executable Lab / Implementation
+Skip-gram with negative sampling in NumPy on a synthetic corpus whose categories (animals, foods) should cluster.
+
+#+NAME: cs224n-sgns
+#+BEGIN_SRC python
+import numpy as np
+
+def cs224n_toy_corpus(n_sent=3000, seed=0):
+    rng = np.random.default_rng(seed)
+    animals = ["cat", "dog", "mouse", "horse"]
+    foods = ["bread", "rice", "apple", "soup"]
+    verbs_a = ["chased", "saw", "liked"]
+    verbs_e = ["ate", "cooked", "bought"]
+    sents = []
+    for _ in range(n_sent):
+        if rng.random() < 0.5:
+            sents.append(["the", animals[rng.integers(4)], verbs_a[rng.integers(3)], "the", animals[rng.integers(4)]])
+        else:
+            sents.append(["the", animals[rng.integers(4)], verbs_e[rng.integers(3)], "the", foods[rng.integers(4)]])
+    return sents
+
+def cs224n_pairs(sents, w2i, window=2):
+    pairs = []
+    for s in sents:
+        ids = [w2i[w] for w in s]
+        for i, c in enumerate(ids):
+            for j in range(max(0, i - window), min(len(ids), i + window + 1)):
+                if j != i:
+                    pairs.append((c, ids[j]))
+    return np.array(pairs)
+
+def cs224n_sgns(pairs, V, unigram, dim=16, k=5, lr=0.01, epochs=10, batch=64, seed=0):
+    """Skip-gram w/ negative sampling.  Loss = -log s(u_o.v_c) - sum_k log s(-u_k.v_c)."""
+    rng = np.random.default_rng(seed)
+    W = (rng.random((V, dim)) - 0.5) / dim          # centre vectors v
+    C = np.zeros((V, dim))                          # context vectors u
+    sig = lambda x: 1.0 / (1.0 + np.exp(-x))
+    losses = []
+    for ep in range(epochs):
+        perm, tot = rng.permutation(len(pairs)), 0.0
+        for i in range(0, len(pairs), batch):
+            idx = perm[i:i + batch]
+            c, o = pairs[idx, 0], pairs[idx, 1]
+            neg = rng.choice(V, size=(len(idx), k), p=unigram)
+            vc, uo, un = W[c], C[o], C[neg]                       # (B,d) (B,d) (B,k,d)
+            ps = sig((vc * uo).sum(1))
+            ns_ = sig(np.einsum("bd,bkd->bk", vc, un))
+            tot += (-np.log(ps + 1e-10) - np.log(1 - ns_ + 1e-10).sum(1)).sum()
+            g_vc = -(1 - ps)[:, None] * uo + np.einsum("bk,bkd->bd", ns_, un)
+            g_uo = -(1 - ps)[:, None] * vc
+            g_un = ns_[:, :, None] * vc[:, None, :]
+            np.add.at(W, c, -lr * g_vc)
+            np.add.at(C, o, -lr * g_uo)
+            np.add.at(C, neg.ravel(), -lr * g_un.reshape(-1, dim))
+        losses.append(tot / len(pairs))
+    return W, C, losses
+
+cs224n_sents = cs224n_toy_corpus()
+cs224n_vocab = sorted({w for s in cs224n_sents for w in s})
+cs224n_w2i = {w: i for i, w in enumerate(cs224n_vocab)}
+cs224n_P = cs224n_pairs(cs224n_sents, cs224n_w2i)
+cs224n_cnt = np.bincount(cs224n_P[:, 0], minlength=len(cs224n_vocab)).astype(float) ** 0.75   # unigram^(3/4)
+cs224n_W, cs224n_C, cs224n_losses = cs224n_sgns(cs224n_P, len(cs224n_vocab), cs224n_cnt / cs224n_cnt.sum())
+cs224n_E = cs224n_W + cs224n_C
+cs224n_E /= np.linalg.norm(cs224n_E, axis=1, keepdims=True)
+print("loss per epoch:", np.round(cs224n_losses, 3))
+for q in ("cat", "bread", "chased"):
+    sims = cs224n_E @ cs224n_E[cs224n_w2i[q]]
+    top = [cs224n_vocab[i] for i in np.argsort(-sims) if cs224n_vocab[i] != q][:4]
+    print(f"nearest to {q!r}: {top}")
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+** TODO CME295 / CS25: Transformers and Large Language Models          :llm:theory:
+:PROPERTIES:
+:CUSTOM_ID: cme295
+:COURSE_CODE: CME295 / CS25
+:PREREQUISITES: Linear algebra, basic ML and deep learning vocabulary. [[#cs224n][CS224N]] is helpful but not required (CME295 has no programming assignments)
+:STATUS: Not Started
+:RESOURCES: CME295 site (cme295.stanford.edu), Amidi & Amidi "Super Study Guide: Transformers & LLMs" and the VIP cheatsheet repo (afshinea on GitHub), CS25 "Transformers United" guest-lecture series
+:Effort: 25:00
+:END:
+- CME295 site: [[https://cme295.stanford.edu][cme295.stanford.edu]]
+- CS25 (Transformers United) site: [[https://web.stanford.edu/class/cs25/][web.stanford.edu/class/cs25]]
+- Videos (Stanford Online, YouTube search): [[https://www.youtube.com/results?search_query=Stanford+CME295+Transformers+LLMs][CME295 lectures]], [[https://www.youtube.com/results?search_query=Stanford+CS25+Transformers+United][CS25 talks]]
+
+*** Syllabus & Lecture Log [0/9]
+- [ ] Transformer fundamentals: tokenisation, embeddings, attention, encoder-decoder
+- [ ] Transformer-based models and tricks: BERT, positional encodings (RoPE), MHA/MQA/GQA, efficient attention
+- [ ] LLMs: mixture of experts, decoding (temperature, top-k, top-p), prompting, in-context learning, chain-of-thought
+- [ ] Training LLMs: pretraining, scaling laws, SFT, parameter-efficient tuning (LoRA)
+- [ ] Preference tuning: RLHF, PPO, DPO
+- [ ] Reasoning models and RL with verifiable rewards (GRPO)
+- [ ] Agentic LLMs: RAG, tool use, ReAct, protocols
+- [ ] Evaluation: benchmarks, LLM-as-a-judge, pitfalls
+- [ ] Current trends (CS25 seminars: pick 5 talks and log them under Paper Summaries)
+
+*** Core Concepts & Math Derivations
+- *RoPE.* Derive that rotating $q,k$ makes the dot product depend only on relative position.
+  $$ \langle R_{m}q,\,R_{n}k\rangle = q^\top R_{n-m}\,k $$
+- *Cost of attention and the KV cache.* Count FLOPs and memory for prefill vs decode, and for MHA vs GQA.
+- *Sampling.* Write temperature, top-$k$ and nucleus truncation as operators on the softmax distribution.
+  $$ p_T(i)=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}} $$
+- *Scaling laws.* Derive compute-optimal $N^\star, D^\star$ from the parametric loss under $C\approx 6ND$.
+  $$ L(N,D)=E+\frac{A}{N^{\alpha}}+\frac{B}{D^{\beta}} $$
+- *RLHF objective.* Write the KL-regularised reward maximisation and its closed-form optimum.
+  $$ \max_\pi\ \mathbb{E}_{x,y\sim\pi}[r(x,y)]-\beta\,\mathrm{KL}\big(\pi\,\Vert\,\pi_{\mathrm{ref}}\big) \;\Rightarrow\; \pi^\star\propto\pi_{\mathrm{ref}}\,e^{r/\beta} $$
+
+*** Executable Lab / Implementation
+Decoding strategies (temperature, top-k, top-p) plus a compute-optimal calculator for the Chinchilla-style parametric loss. Two parameter sets are included on purpose; compare their tokens-per-parameter ratios.
+
+#+NAME: cme295-decoding-scaling
+#+BEGIN_SRC python
+import numpy as np
+
+def cme295_softmax(z, T=1.0):
+    z = np.asarray(z, float) / T
+    e = np.exp(z - z.max())
+    return e / e.sum()
+
+def cme295_top_k(p, k):
+    q = np.zeros_like(p)
+    keep = np.argsort(p)[-k:]
+    q[keep] = p[keep]
+    return q / q.sum()
+
+def cme295_top_p(p, top_p):
+    order = np.argsort(p)[::-1]
+    cum = np.cumsum(p[order])
+    keep = order[: np.searchsorted(cum, top_p) + 1]           # smallest set with mass >= top_p
+    q = np.zeros_like(p)
+    q[keep] = p[keep]
+    return q / q.sum()
+
+def cme295_entropy(p):
+    nz = p[p > 0]
+    return float(-(nz * np.log(nz)).sum())
+
+cme295_logits = np.array([4.0, 3.2, 2.5, 1.0, 0.5, 0.0, -0.5, -1.0, -2.0, -3.0])
+print("temperature -> entropy (nats)")
+for T in (0.3, 0.7, 1.0, 1.5, 3.0):
+    print(f"  T={T:<4} H={cme295_entropy(cme295_softmax(cme295_logits, T)):.3f}")
+cme295_p = cme295_softmax(cme295_logits)
+print("top-k=3 support:", np.nonzero(cme295_top_k(cme295_p, 3))[0],
+      "| top-p=0.9 support:", np.nonzero(cme295_top_p(cme295_p, 0.9))[0])
+
+# Parametric loss  L(N, D) = E + A / N^alpha + B / D^beta.  Re-check these constants against the papers before relying on them.
+CME295_FITS = {
+    "Hoffmann+ 2022 (as reported)": dict(E=1.69,   A=406.4,  B=410.7,   alpha=0.34,   beta=0.28),
+    "Besiroglu+ 2024 (refit)":      dict(E=1.8172, A=482.01, B=2085.43, alpha=0.3478, beta=0.3658),
+}
+
+def cme295_chinchilla_loss(N, D, E, A, B, alpha, beta):
+    return E + A / N ** alpha + B / D ** beta
+
+def cme295_compute_optimal(C, E, A, B, alpha, beta):
+    """Minimise L subject to C = 6 N D.  Returns (grid optimum, closed-form optimum)."""
+    Ns = np.logspace(6, 13, 6000)
+    Ds = C / (6 * Ns)
+    i = np.argmin(cme295_chinchilla_loss(Ns, Ds, E, A, B, alpha, beta))
+    N_star = (alpha * A / (beta * B)) ** (1 / (alpha + beta)) * (C / 6) ** (beta / (alpha + beta))
+    return (Ns[i], Ds[i]), (N_star, C / (6 * N_star))
+
+for name, fit in CME295_FITS.items():
+    print(name)
+    for C in (1e21, 5.76e23, 1e25):
+        (Ng, Dg), (Na, Da) = cme295_compute_optimal(C, **fit)
+        assert np.isclose(Ng, Na, rtol=0.02)
+        print(f"  C={C:.2e} FLOPs -> N*={Na:.2e} params, D*={Da:.2e} tokens, D/N={Da / Na:5.1f}")
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+** TODO CS336: Language Modeling from Scratch                        :llm:code:
+:PROPERTIES:
+:CUSTOM_ID: cs336
+:COURSE_CODE: CS336
+:PREREQUISITES: Strong Python and PyTorch, [[#cs224n][CS224N]] (or equivalent), systems fundamentals (memory hierarchy, parallelism), access to a GPU for the systems assignments
+:STATUS: Not Started
+:RESOURCES: Course site (cs336.stanford.edu), assignment repos (github.com/stanford-cs336), lecture notebooks, GPT-2/3, Llama, Chinchilla and FlashAttention papers
+:Effort: 100:00
+:END:
+- Course site: [[https://cs336.stanford.edu][cs336.stanford.edu]]
+- Videos (Stanford Online, YouTube search): [[https://www.youtube.com/results?search_query=Stanford+CS336+Language+Modeling+from+Scratch][CS336 lectures]]
+
+*** Syllabus & Lecture Log [0/11]
+- [ ] Overview and tokenisation (byte-level BPE)
+- [ ] PyTorch and resource accounting (FLOPs, memory, einops)
+- [ ] Architectures and hyperparameters (pre-norm, RMSNorm, SwiGLU, RoPE, GQA)
+- [ ] Mixture of experts
+- [ ] GPUs and kernels (roofline model, Triton, FlashAttention)
+- [ ] Parallelism (data, tensor, pipeline, FSDP/ZeRO)
+- [ ] Scaling laws and compute-optimal training
+- [ ] Inference (KV cache, batching, speculative decoding, quantisation)
+- [ ] Evaluation and data (filtering, deduplication, mixing, curation)
+- [ ] Alignment: SFT, RLHF/DPO
+- [ ] Alignment: RL with verifiable rewards (GRPO)
+
+*** Core Concepts & Math Derivations
+- *BPE as greedy compression.* Define the merge objective and the training loop, then analyse the complexity of naive vs incremental pair counting.
+- *Transformer FLOP and parameter accounting.* Derive $\approx 6ND$ training FLOPs.
+  $$ \mathrm{FLOPs}_{\text{train}} \approx 6\,N\,D, \qquad \mathrm{FLOPs}_{\text{fwd}} \approx 2\,N\,D $$
+- *Online softmax and FlashAttention.* Derive the running max/sum recurrence that makes tiled attention exact.
+  $$ m' = \max(m,\tilde m),\quad \ell' = e^{m-m'}\ell + e^{\tilde m-m'}\tilde\ell $$
+- *AdamW vs L2.* Show the decoupled weight decay update and why it differs from L2 regularisation under Adam.
+- *Arithmetic intensity / roofline.* Predict whether decode-time matmuls are compute- or memory-bound.
+  $$ \text{intensity} = \frac{\text{FLOPs}}{\text{bytes moved}} \quad\text{vs.}\quad \frac{\text{peak FLOP/s}}{\text{memory bandwidth}} $$
+
+*** Executable Lab / Implementation
+(a) A byte-level BPE trainer, encoder and decoder with a round-trip assert. (b) Scaled dot-product attention with einops plus a causal multi-head module, verified against PyTorch's reference kernel. Requires =torch= and =einops=.
+
+#+NAME: cs336-bpe-attention
+#+BEGIN_SRC python
+import math, re
+from collections import Counter
+import torch
+from einops import rearrange, einsum
+
+# ---------- (a) byte-level BPE ----------
+CS336_PRETOK = re.compile(r"\s*\S+|\s+")           # toy pre-tokeniser: merges never cross word boundaries
+
+def cs336_train_bpe(text, num_merges, special_tokens=("<|endoftext|>",)):
+    """Minimal byte-level BPE. Special tokens get reserved ids but are not part of the training text."""
+    vocab = {i: bytes([i]) for i in range(256)}
+    for st in special_tokens:
+        vocab[len(vocab)] = st.encode()
+    words = Counter(CS336_PRETOK.findall(text))
+    seqs = {w: tuple(bytes([b]) for b in w.encode()) for w in words}
+    merges = []
+    for _ in range(num_merges):
+        pair_counts = Counter()
+        for w, cnt in words.items():
+            for a, b in zip(seqs[w], seqs[w][1:]):
+                pair_counts[(a, b)] += cnt
+        if not pair_counts:
+            break
+        best = max(pair_counts, key=lambda p: (pair_counts[p], p))     # ties -> lexicographically greatest pair
+        merges.append(best)
+        vocab[len(vocab)] = best[0] + best[1]
+        for w, s in seqs.items():
+            out, i = [], 0
+            while i < len(s):
+                if i < len(s) - 1 and (s[i], s[i + 1]) == best:
+                    out.append(s[i] + s[i + 1]); i += 2
+                else:
+                    out.append(s[i]); i += 1
+            seqs[w] = tuple(out)
+    return vocab, merges
+
+def cs336_bpe_encode(text, vocab, merges):
+    rank = {m: i for i, m in enumerate(merges)}
+    inv = {v: k for k, v in vocab.items()}
+    ids = []
+    for w in CS336_PRETOK.findall(text):
+        s = [bytes([b]) for b in w.encode()]
+        while len(s) > 1:
+            r, i = min((rank.get(pair, math.inf), i) for i, pair in enumerate(zip(s, s[1:])))
+            if r == math.inf:
+                break
+            s[i:i + 2] = [s[i] + s[i + 1]]
+        ids += [inv[t] for t in s]
+    return ids
+
+def cs336_bpe_decode(ids, vocab):
+    return b"".join(vocab[i] for i in ids).decode("utf-8", errors="replace")
+
+cs336_text = ("low lower lowest newer newest wider widest " * 20
+              + "the quick brown fox jumps over the lazy dog. " * 10)
+cs336_vocab, cs336_merges = cs336_train_bpe(cs336_text, num_merges=60)
+cs336_ids = cs336_bpe_encode(cs336_text, cs336_vocab, cs336_merges)
+assert cs336_bpe_decode(cs336_ids, cs336_vocab) == cs336_text, "BPE must round-trip"
+print(f"vocab size {len(cs336_vocab)} | {len(cs336_text.encode())} bytes -> {len(cs336_ids)} tokens "
+      f"({len(cs336_text.encode()) / len(cs336_ids):.2f} bytes/token)")
+print("first merges:", [(a.decode(), b.decode()) for a, b in cs336_merges[:6]])
+
+# ---------- (b) scaled dot-product attention + causal multi-head attention (einops) ----------
+def cs336_sdpa(Q, K, V, mask=None):
+    """Q:(... q d) K:(... k d) V:(... k dv) mask:(... q k) bool, True = may attend."""
+    scores = einsum(Q, K, "... q d, ... k d -> ... q k") / math.sqrt(Q.shape[-1])
+    if mask is not None:
+        scores = scores.masked_fill(~mask, float("-inf"))
+    return einsum(torch.softmax(scores, dim=-1), V, "... q k, ... k dv -> ... q dv")
+
+class cs336_CausalMHA(torch.nn.Module):
+    def __init__(self, d_model, n_heads):
+        super().__init__()
+        assert d_model % n_heads == 0
+        self.h = n_heads
+        self.qkv = torch.nn.Linear(d_model, 3 * d_model, bias=False)
+        self.out = torch.nn.Linear(d_model, d_model, bias=False)
+    def forward(self, x):
+        T = x.shape[-2]
+        q, k, v = rearrange(self.qkv(x), "... t (three h d) -> three ... h t d", three=3, h=self.h)
+        mask = torch.tril(torch.ones(T, T, dtype=torch.bool, device=x.device))
+        return self.out(rearrange(cs336_sdpa(q, k, v, mask), "... h t d -> ... t (h d)"))
+
+torch.manual_seed(0)
+cs336_q, cs336_k, cs336_v = (torch.randn(2, 4, 8, 16) for _ in range(3))                 # (batch, heads, seq, d)
+cs336_causal = torch.tril(torch.ones(8, 8, dtype=torch.bool))
+cs336_ref = torch.nn.functional.scaled_dot_product_attention(cs336_q, cs336_k, cs336_v, is_causal=True)
+assert torch.allclose(cs336_sdpa(cs336_q, cs336_k, cs336_v, cs336_causal), cs336_ref, atol=1e-5)
+cs336_mha = cs336_CausalMHA(32, 4)
+cs336_x = torch.randn(2, 8, 32)
+cs336_y = cs336_mha(cs336_x)
+cs336_x2 = cs336_x.clone(); cs336_x2[:, -1] += 10.0                                      # perturb only the last token
+assert torch.allclose(cs336_y[:, :-1], cs336_mha(cs336_x2)[:, :-1], atol=1e-6), "causality violated"
+print("sdpa matches torch reference; causal MHA output", tuple(cs336_y.shape), "- no future leakage")
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+** TODO CS224U: Natural Language Understanding                     :llm:theory:
+:PROPERTIES:
+:CUSTOM_ID: cs224u
+:COURSE_CODE: CS224U
+:PREREQUISITES: [[#cs224n][CS224N]] or equivalent, Python, PyTorch basics
+:STATUS: Not Started
+:RESOURCES: Course site (web.stanford.edu/class/cs224u), code and notebooks (github.com/cgpotts/cs224u), Potts' screencasts, Goodman & Frank RSA papers
+:Effort: 45:00
+:END:
+- Course site: [[https://web.stanford.edu/class/cs224u/][web.stanford.edu/class/cs224u]]
+- Videos (YouTube search; the course ships screencasts): [[https://www.youtube.com/results?search_query=Stanford+CS224U+Natural+Language+Understanding][CS224U lectures]]
+
+*** Syllabus & Lecture Log [0/9]
+- [ ] Vector-space models: distributional hypothesis, reweighting (PMI), dimensionality reduction, GloVe
+- [ ] Contextual representations: Transformers, BERT-style fine-tuning
+- [ ] Sentiment analysis and supervised classification experiments
+- [ ] Natural language inference (SNLI/MultiNLI/ANLI) and adversarial testing
+- [ ] Grounded language understanding and generation
+- [ ] Pragmatics: the Rational Speech Acts (RSA) model
+- [ ] Retrieval, in-context learning and LLM programs (retrieve-then-read, DSP-style pipelines)
+- [ ] Interpretability: probing, feature attribution, causal abstraction/interchange interventions
+- [ ] Methods and metrics: experimental design, significance testing, bake-offs
+
+*** Core Concepts & Math Derivations
+- *PPMI + SVD.* Derive why SVD of a PPMI matrix gives low-rank approximate embeddings, and relate it to word2vec.
+  $$ \mathrm{PPMI}(w,c)=\max\!\Big(0,\log\frac{P(w,c)}{P(w)P(c)}\Big) $$
+- *RSA recursion.* Write literal listener, pragmatic speaker and pragmatic listener.
+  $$ L_0(r\mid u)\propto [\![u]\!](r)P(r),\quad S_1(u\mid r)\propto e^{\alpha(\log L_0(r\mid u)-c(u))},\quad L_1(r\mid u)\propto S_1(u\mid r)P(r) $$
+- *Evaluation statistics.* Derive McNemar's exact test from the binomial distribution over discordant pairs.
+- *Probing validity.* Discuss selectivity, control tasks and why a high probe accuracy does not imply the model uses the feature.
+- *Causal abstraction.* State the interchange-intervention accuracy criterion.
+  $$ \mathrm{IIA}=\Pr\big[\,\mathcal{N}_{\mathrm{interv}}(x,x')=\mathcal{A}_{\mathrm{interv}}(x,x')\,\big] $$
+
+*** Executable Lab / Implementation
+(a) RSA reference game: pragmatic listener and speaker. (b) NLU evaluation statistics: bootstrap CIs, exact McNemar test and Cohen's kappa.
+
+#+NAME: cs224u-rsa
+#+BEGIN_SRC python
+import numpy as np
+
+cs224u_utts = ["blue", "green", "square", "circle"]
+cs224u_refs = ["blue square", "blue circle", "green square"]
+cs224u_lex = np.array([[1, 1, 0],          # "blue" is true of the first two referents
+                       [0, 0, 1],          # "green"
+                       [1, 0, 1],          # "square"
+                       [0, 1, 0]], float)  # "circle"
+
+def cs224u_rsa(lex, alpha=1.0, cost=None, prior=None, depth=1):
+    """Rational Speech Acts. Returns (pragmatic listener P(r|u), speaker P(u|r)) after `depth` rounds."""
+    n_u, n_r = lex.shape
+    cost = np.zeros(n_u) if cost is None else np.asarray(cost, float)
+    prior = np.full(n_r, 1.0 / n_r) if prior is None else np.asarray(prior, float)
+    norm = lambda M, axis: M / M.sum(axis=axis, keepdims=True)
+    L, S = norm(lex * prior, 1), None                                       # literal listener
+    for _ in range(depth):
+        S = norm(np.exp(alpha * (np.log(L + 1e-300) - cost[:, None])), 0)   # speaker: softmax over utterances
+        L = norm(S * prior, 1)                                              # pragmatic listener (Bayes)
+    return L, S
+
+cs224u_L0, _ = cs224u_rsa(cs224u_lex, depth=0)
+cs224u_L1, cs224u_S1 = cs224u_rsa(cs224u_lex, alpha=2.0, depth=1)
+print("literal listener P(referent | utterance)")
+for u, row in zip(cs224u_utts, cs224u_L0): print(f"  {u:7s}", np.round(row, 2))
+print("pragmatic listener (alpha=2)")
+for u, row in zip(cs224u_utts, cs224u_L1): print(f"  {u:7s}", np.round(row, 2))
+assert cs224u_L1[0, 0] > cs224u_L0[0, 0], "hearing 'blue' should favour the referent only 'blue' can single out"
+print("speaker P(utterance | 'blue circle'):", {u: round(float(p), 2) for u, p in zip(cs224u_utts, cs224u_S1[:, 1])})
+#+END_SRC
+
+#+NAME: cs224u-eval
+#+BEGIN_SRC python
+import math
+import numpy as np
+
+def cs224u_macro_f1(y, p):
+    f1s = []
+    for c in np.unique(y):
+        tp = ((p == c) & (y == c)).sum(); fp = ((p == c) & (y != c)).sum(); fn = ((p != c) & (y == c)).sum()
+        f1s.append(0.0 if tp == 0 else 2 * tp / (2 * tp + fp + fn))
+    return float(np.mean(f1s))
+
+def cs224u_bootstrap_ci(y, p, metric, n_boot=2000, alpha=0.05, seed=0):
+    rng = np.random.default_rng(seed)
+    n = len(y)
+    stats = [metric(y[i], p[i]) for i in (rng.integers(0, n, n) for _ in range(n_boot))]
+    return tuple(np.quantile(stats, [alpha / 2, 1 - alpha / 2]))
+
+def cs224u_mcnemar_exact(y, pa, pb):
+    """Two-sided exact McNemar test on discordant pairs (A right/B wrong vs A wrong/B right)."""
+    b = int(((pa == y) & (pb != y)).sum()); c = int(((pa != y) & (pb == y)).sum())
+    n, k = b + c, min(b, c)
+    p = min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
+    return b, c, p
+
+def cs224u_kappa(a, b):
+    po = (a == b).mean()
+    pe = sum((a == c).mean() * (b == c).mean() for c in np.unique(np.r_[a, b]))
+    return (po - pe) / (1 - pe)
+
+cs224u_rng = np.random.default_rng(7)
+cs224u_n = 600
+cs224u_y = cs224u_rng.integers(0, 3, cs224u_n)                      # 3-way NLI-style labels
+def cs224u_noisy(acc):
+    wrong = cs224u_rng.random(cs224u_n) > acc
+    alt = (cs224u_y + cs224u_rng.integers(1, 3, cs224u_n)) % 3
+    return np.where(wrong, alt, cs224u_y)
+cs224u_sys_a, cs224u_sys_b = cs224u_noisy(0.80), cs224u_noisy(0.74)
+for name, p in (("A", cs224u_sys_a), ("B", cs224u_sys_b)):
+    lo, hi = cs224u_bootstrap_ci(cs224u_y, p, lambda y, q: (y == q).mean())
+    print(f"system {name}: acc={np.mean(p == cs224u_y):.3f}  95% CI=[{lo:.3f}, {hi:.3f}]  macro-F1={cs224u_macro_f1(cs224u_y, p):.3f}")
+b, c, pval = cs224u_mcnemar_exact(cs224u_y, cs224u_sys_a, cs224u_sys_b)
+print(f"McNemar: A-only-correct={b}, B-only-correct={c}, p={pval:.4f}")
+print(f"Cohen's kappa(A,B) = {cs224u_kappa(cs224u_sys_a, cs224u_sys_b):.3f}")
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+* Track 3: Computer Vision & Generative AI (Image & Video)    :vision:gen_ai:
+:PROPERTIES:
+:VISIBILITY: children
+:END:
+
+** TODO CS231N: Deep Learning for Computer Vision                    :vision:code:
+:PROPERTIES:
+:CUSTOM_ID: cs231n
+:COURSE_CODE: CS231N
+:PREREQUISITES: Python/NumPy, calculus, linear algebra, [[#cs229][CS229]]-level ML (or equivalent)
+:STATUS: Not Started
+:RESOURCES: Course site (cs231n.stanford.edu), notes (cs231n.github.io), Szeliski "Computer Vision: Algorithms and Applications", Goodfellow et al. "Deep Learning"
+:Effort: 60:00
+:END:
+- Course site: [[https://cs231n.stanford.edu][cs231n.stanford.edu]]
+- Videos (Stanford Online, YouTube search): [[https://www.youtube.com/results?search_query=Stanford+CS231N+Deep+Learning+for+Computer+Vision][CS231N lectures]]
+
+*** Syllabus & Lecture Log [0/10]
+- [ ] Image classification: k-NN, linear classifiers, loss functions
+- [ ] Optimisation and backpropagation
+- [ ] Convolutional networks and architectures (AlexNet, VGG, ResNet)
+- [ ] Training practicalities: initialisation, normalisation, augmentation, transfer learning
+- [ ] Recurrent networks, attention, Transformers and Vision Transformers
+- [ ] Detection and segmentation (R-CNN family, YOLO, Mask R-CNN, DETR)
+- [ ] Visualising and understanding networks
+- [ ] Self-supervised and contrastive learning
+- [ ] Generative models in vision (VAE, GAN, diffusion)
+- [ ] Video, 3D vision, vision-language models, human-centred AI
+
+*** Core Concepts & Math Derivations
+- *Softmax/SVM loss gradients.* Derive analytically and verify numerically.
+  $$ \frac{\partial L_i}{\partial z_k}= p_k-\mathbb{1}[k=y_i] $$
+- *Convolution backward pass.* Derive $dW$, $dx$ via im2col, then via the flipped-kernel (full) correlation view.
+  $$ H_{\text{out}}=\Big\lfloor\frac{H+2P-K}{S}\Big\rfloor+1 $$
+- *Why residual connections help.* Show the gradient through $y = x+F(x)$ has an identity path.
+  $$ \frac{\partial L}{\partial x}=\frac{\partial L}{\partial y}\Big(I+\frac{\partial F}{\partial x}\Big) $$
+- *Receptive-field arithmetic.* Compute the effective receptive field through stacked strided convolutions.
+- *Detection losses.* Define IoU, anchor matching, focal loss and non-maximum suppression.
+  $$ \mathrm{FL}(p_t)=-(1-p_t)^\gamma\log p_t $$
+
+*** Executable Lab / Implementation
+Convolution via im2col, a full backward pass with numerical gradient checks, and the ViT insight that patch embedding is a strided convolution.
+
+#+NAME: cs231n-conv
+#+BEGIN_SRC python
+import numpy as np
+
+def cs231n_im2col(x, kh, kw, stride=1, pad=0):
+    N, C, H, W = x.shape
+    xp = np.pad(x, ((0, 0), (0, 0), (pad, pad), (pad, pad)))
+    Ho, Wo = (H + 2 * pad - kh) // stride + 1, (W + 2 * pad - kw) // stride + 1
+    s0, s1, s2, s3 = xp.strides
+    view = np.lib.stride_tricks.as_strided(
+        xp, shape=(N, C, kh, kw, Ho, Wo), strides=(s0, s1, s2, s3, s2 * stride, s3 * stride))
+    return view.reshape(N, C * kh * kw, Ho * Wo), (Ho, Wo)
+
+def cs231n_col2im(dcols, x_shape, kh, kw, stride, pad):
+    N, C, H, W = x_shape
+    Ho, Wo = (H + 2 * pad - kh) // stride + 1, (W + 2 * pad - kw) // stride + 1
+    dcols = dcols.reshape(N, C, kh, kw, Ho, Wo)
+    dxp = np.zeros((N, C, H + 2 * pad, W + 2 * pad))
+    for i in range(kh):
+        for j in range(kw):
+            dxp[:, :, i:i + stride * Ho:stride, j:j + stride * Wo:stride] += dcols[:, :, i, j]
+    return dxp[:, :, pad:pad + H, pad:pad + W]
+
+def cs231n_conv_forward(x, w, b, stride=1, pad=0):
+    F, C, kh, kw = w.shape
+    cols, (Ho, Wo) = cs231n_im2col(x, kh, kw, stride, pad)
+    out = w.reshape(F, -1) @ cols + b[None, :, None]            # (N, F, Ho*Wo)
+    return out.reshape(x.shape[0], F, Ho, Wo), (x.shape, w, cols, stride, pad)
+
+def cs231n_conv_backward(dout, cache):
+    x_shape, w, cols, stride, pad = cache
+    F, C, kh, kw = w.shape
+    dm = dout.reshape(dout.shape[0], F, -1)
+    db = dout.sum((0, 2, 3))
+    dw = np.einsum("nfp,nkp->fk", dm, cols).reshape(w.shape)
+    dx = cs231n_col2im(np.einsum("fk,nfp->nkp", w.reshape(F, -1), dm), x_shape, kh, kw, stride, pad)
+    return dx, dw, db
+
+def cs231n_conv_naive(x, w, b, stride=1, pad=0):
+    N, C, H, W = x.shape
+    F, _, kh, kw = w.shape
+    xp = np.pad(x, ((0, 0), (0, 0), (pad, pad), (pad, pad)))
+    Ho, Wo = (H + 2 * pad - kh) // stride + 1, (W + 2 * pad - kw) // stride + 1
+    out = np.zeros((N, F, Ho, Wo))
+    for n in range(N):
+        for f in range(F):
+            for i in range(Ho):
+                for j in range(Wo):
+                    out[n, f, i, j] = (xp[n, :, i * stride:i * stride + kh, j * stride:j * stride + kw] * w[f]).sum() + b[f]
+    return out
+
+def cs231n_num_grad(f, a, eps=1e-6):
+    g = np.zeros_like(a)
+    for idx in np.ndindex(*a.shape):
+        old = a[idx]; a[idx] = old + eps; fp = f(); a[idx] = old - eps; fm = f(); a[idx] = old
+        g[idx] = (fp - fm) / (2 * eps)
+    return g
+
+cs231n_rng = np.random.default_rng(0)
+cs231n_x = cs231n_rng.standard_normal((2, 3, 9, 9))
+cs231n_w = cs231n_rng.standard_normal((4, 3, 3, 3))
+cs231n_b = cs231n_rng.standard_normal(4)
+cs231n_out, cs231n_cache = cs231n_conv_forward(cs231n_x, cs231n_w, cs231n_b, stride=2, pad=1)
+assert np.allclose(cs231n_out, cs231n_conv_naive(cs231n_x, cs231n_w, cs231n_b, stride=2, pad=1)), "im2col conv != naive conv"
+print("forward OK, output shape:", cs231n_out.shape)
+
+# numerical gradient check of the backward pass (loss = <out, R>)
+cs231n_R = cs231n_rng.standard_normal(cs231n_out.shape)
+cs231n_dx, cs231n_dw, cs231n_db = cs231n_conv_backward(cs231n_R, cs231n_cache)
+cs231n_loss = lambda: (cs231n_conv_forward(cs231n_x, cs231n_w, cs231n_b, 2, 1)[0] * cs231n_R).sum()
+for name, a, g in (("dx", cs231n_x, cs231n_dx), ("dw", cs231n_w, cs231n_dw), ("db", cs231n_b, cs231n_db)):
+    print(f"{name} max abs err: {np.abs(cs231n_num_grad(cs231n_loss, a) - g).max():.2e}")
+
+# ViT insight: patch embedding == conv with kernel = stride = patch size
+def cs231n_patchify(x, p):
+    N, C, H, W = x.shape
+    return x.reshape(N, C, H // p, p, W // p, p).transpose(0, 2, 4, 1, 3, 5).reshape(N, (H // p) * (W // p), C * p * p)
+cs231n_xi = cs231n_rng.standard_normal((2, 3, 16, 16))
+cs231n_Wp = cs231n_rng.standard_normal((8, 3, 4, 4))
+cs231n_tokens = cs231n_conv_forward(cs231n_xi, cs231n_Wp, np.zeros(8), stride=4)[0].reshape(2, 8, -1).transpose(0, 2, 1)
+assert np.allclose(cs231n_tokens, cs231n_patchify(cs231n_xi, 4) @ cs231n_Wp.reshape(8, -1).T)
+print("ViT patch-embed == strided conv:", cs231n_tokens.shape)
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+** TODO CS236: Deep Generative Models                         :gen_ai:math:vision:
+:PROPERTIES:
+:CUSTOM_ID: cs236
+:COURSE_CODE: CS236
+:PREREQUISITES: Probability (CS109), multivariable calculus, [[#cs229][CS229]], PyTorch and deep learning basics ([[#cs230][CS230]])
+:STATUS: Not Started
+:RESOURCES: Course site and notes (deepgenerativemodels.github.io), Kingma & Welling VAE, Goodfellow GAN, Ho et al. DDPM, Song et al. score-SDE, Murphy PML vol. 2
+:Effort: 70:00
+:END:
+- Course site: [[https://deepgenerativemodels.github.io][deepgenerativemodels.github.io]]
+- Videos (Stanford Online, YouTube search): [[https://www.youtube.com/results?search_query=Stanford+CS236+Deep+Generative+Models][CS236 lectures]]
+
+*** Syllabus & Lecture Log [0/10]
+- [ ] Introduction, background and the generative modelling landscape
+- [ ] Autoregressive models (MADE, PixelCNN, Transformers) and maximum likelihood
+- [ ] Latent-variable models and variational inference (ELBO)
+- [ ] Variational autoencoders: reparameterisation, amortisation, hierarchical VAEs
+- [ ] Normalising flows
+- [ ] Generative adversarial networks, $f$-GAN, Wasserstein GAN
+- [ ] Energy-based models and score matching
+- [ ] Score-based and diffusion models (DDPM, SDE view, guidance, latent diffusion)
+- [ ] Evaluation of generative models (likelihood, FID, IS, precision/recall)
+- [ ] Extensions: video, audio, text-to-image, discrete diffusion, world models
+
+*** Core Concepts & Math Derivations
+- *ELBO derivation.* Derive it two ways (Jensen and KL decomposition).
+  $$ \log p_\theta(x) = \underbrace{\mathbb{E}_{q_\phi(z|x)}\!\Big[\log\tfrac{p_\theta(x,z)}{q_\phi(z|x)}\Big]}_{\mathrm{ELBO}}+\mathrm{KL}\big(q_\phi(z|x)\,\Vert\,p_\theta(z|x)\big) $$
+- *Change of variables for flows.* Write the log-likelihood and discuss triangular Jacobians.
+  $$ \log p_X(x)=\log p_Z(f(x))+\log\Big|\det\frac{\partial f}{\partial x}\Big| $$
+- *GAN optimum.* Show that the optimal discriminator gives the Jensen-Shannon divergence.
+  $$ D^\star(x)=\frac{p_{\mathrm{data}}(x)}{p_{\mathrm{data}}(x)+p_g(x)} $$
+- *Denoising score matching and DDPM.* Connect $\epsilon$-prediction, the score and the variational bound.
+  $$ \mathcal{L}_{\text{simple}}=\mathbb{E}_{t,x_0,\epsilon}\big\lVert\epsilon-\epsilon_\theta(\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\,\epsilon,\,t)\big\rVert^2 $$
+- *SDE view.* Write the forward SDE and the reverse-time SDE.
+  $$ dx = f(x,t)\,dt+g(t)\,dw,\qquad dx=\big[f-g^2\nabla_x\log p_t(x)\big]dt+g\,d\bar w $$
+
+*** Executable Lab / Implementation
+DDPM forward process: noise schedule, closed-form marginals checked against the Markov chain, a posterior-mean identity, and reverse sampling with the *exact* $\epsilon$-predictor for Gaussian data.
+
+#+NAME: cs236-ddpm
+#+BEGIN_SRC python
+import numpy as np
+
+def cs236_schedule(T=1000, beta_1=1e-4, beta_T=0.02):
+    betas = np.linspace(beta_1, beta_T, T)
+    alphas = 1.0 - betas
+    return betas, alphas, np.cumprod(alphas)                    # abar_t = prod_{s<=t} alpha_s
+
+def cs236_q_sample(x0, t, abar, rng):
+    eps = rng.standard_normal(x0.shape)
+    return np.sqrt(abar[t]) * x0 + np.sqrt(1 - abar[t]) * eps, eps
+
+def cs236_posterior_mean(x_t, x0, t, betas, alphas, abar):
+    abar_prev = abar[t - 1] if t > 0 else 1.0
+    return ((np.sqrt(abar_prev) * betas[t] / (1 - abar[t])) * x0
+            + (np.sqrt(alphas[t]) * (1 - abar_prev) / (1 - abar[t])) * x_t)
+
+cs236_betas, cs236_alphas, cs236_abar = cs236_schedule()
+cs236_snr = cs236_abar / (1 - cs236_abar)
+print(f"abar_T = {cs236_abar[-1]:.2e}, log-SNR from {np.log(cs236_snr[0]):.1f} to {np.log(cs236_snr[-1]):.1f}")
+
+# (1) closed-form marginal q(x_t | x_0) matches the iterated Markov chain
+cs236_rng = np.random.default_rng(0)
+cs236_mu0, cs236_s0, cs236_n = 3.0, 0.5, 200_000
+cs236_x0 = cs236_rng.normal(cs236_mu0, cs236_s0, cs236_n)
+cs236_x, cs236_chain = cs236_x0.copy(), {}
+for t in range(len(cs236_betas)):
+    cs236_x = np.sqrt(cs236_alphas[t]) * cs236_x + np.sqrt(cs236_betas[t]) * cs236_rng.standard_normal(cs236_n)
+    if t in (99, 499, 999):
+        cs236_chain[t] = cs236_x.copy()
+for t, xt in cs236_chain.items():
+    xc, _ = cs236_q_sample(cs236_x0, t, cs236_abar, cs236_rng)
+    print(f"t={t + 1:4d}  chain mean/std = {xt.mean():.3f}/{xt.std():.3f}   closed-form = {xc.mean():.3f}/{xc.std():.3f}")
+
+# (2) the two parameterisations of the reverse mean agree:
+#     mu_tilde(x_t, x0) == 1/sqrt(alpha_t) * (x_t - beta_t / sqrt(1 - abar_t) * eps)
+t = 400
+xt, eps = cs236_q_sample(cs236_x0[:5], t, cs236_abar, cs236_rng)
+mu_a = cs236_posterior_mean(xt, cs236_x0[:5], t, cs236_betas, cs236_alphas, cs236_abar)
+mu_b = (xt - cs236_betas[t] / np.sqrt(1 - cs236_abar[t]) * eps) / np.sqrt(cs236_alphas[t])
+assert np.allclose(mu_a, mu_b)
+
+# (3) ancestral sampling with the *exact* eps-predictor for Gaussian data x0 ~ N(mu0, s0^2)
+def cs236_eps_star(x_t, t):
+    return np.sqrt(1 - cs236_abar[t]) * (x_t - np.sqrt(cs236_abar[t]) * cs236_mu0) / (cs236_abar[t] * cs236_s0 ** 2 + 1 - cs236_abar[t])
+
+cs236_abar_prev = np.r_[1.0, cs236_abar[:-1]]
+cs236_post_var = cs236_betas * (1 - cs236_abar_prev) / (1 - cs236_abar)
+cs236_xs = cs236_rng.standard_normal(100_000)
+for t in reversed(range(len(cs236_betas))):
+    mean = (cs236_xs - cs236_betas[t] / np.sqrt(1 - cs236_abar[t]) * cs236_eps_star(cs236_xs, t)) / np.sqrt(cs236_alphas[t])
+    cs236_xs = mean + np.sqrt(cs236_post_var[t]) * cs236_rng.standard_normal(cs236_xs.shape) if t > 0 else mean
+print(f"reverse-diffusion samples: mean={cs236_xs.mean():.3f} (target {cs236_mu0}), std={cs236_xs.std():.3f} (target {cs236_s0})")
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+* Track 4: Reinforcement Learning, Alignment & Autonomy              :rl:robotics:
+:PROPERTIES:
+:VISIBILITY: children
+:END:
+
+** TODO CS234: Reinforcement Learning                                  :rl:math:
+:PROPERTIES:
+:CUSTOM_ID: cs234
+:COURSE_CODE: CS234
+:PREREQUISITES: [[#cs229][CS229]] (or equivalent), [[#cs221][CS221]]-level MDP exposure helpful, probability, Python
+:STATUS: Not Started
+:RESOURCES: Course site (web.stanford.edu/class/cs234), Sutton & Barto "Reinforcement Learning: An Introduction", Szepesvari "Algorithms for RL", Lattimore & Szepesvari "Bandit Algorithms"
+:Effort: 55:00
+:END:
+- Course site: [[https://web.stanford.edu/class/cs234][web.stanford.edu/class/cs234]]
+- Videos (Stanford Online, YouTube search): [[https://www.youtube.com/results?search_query=Stanford+CS234+Reinforcement+Learning][CS234 lectures]]
+
+*** Syllabus & Lecture Log [0/10]
+- [ ] Introduction, MDPs, policy evaluation
+- [ ] Dynamic programming: policy iteration and value iteration
+- [ ] Model-free policy evaluation and control: Monte Carlo, TD, SARSA, Q-learning
+- [ ] Value-function approximation and DQN
+- [ ] Policy gradient methods and variance reduction
+- [ ] Advanced policy optimisation: TRPO, PPO, GAE
+- [ ] Imitation learning and inverse RL
+- [ ] Exploration: bandits, UCB, Thompson sampling, regret
+- [ ] Offline RL and RLHF/DPO
+- [ ] Monte Carlo tree search (AlphaZero) and the course project
+
+*** Core Concepts & Math Derivations
+- *Bellman optimality and contraction.* Prove $\mathcal T$ is a $\gamma$-contraction in $\lVert\cdot\rVert_\infty$ and conclude uniqueness of $V^\star$.
+  $$ (\mathcal T V)(s)=\max_a\Big[R(s,a)+\gamma\sum_{s'}P(s'|s,a)V(s')\Big] $$
+- *Policy gradient theorem.* Derive it via the log-derivative trick.
+  $$ \nabla_\theta J(\theta)=\mathbb{E}_{\tau\sim\pi_\theta}\Big[\sum_t\nabla_\theta\log\pi_\theta(a_t|s_t)\,G_t\Big] $$
+- *Baselines and advantage.* Show the baseline leaves the gradient unbiased, and derive GAE.
+  $$ \hat A_t^{\mathrm{GAE}(\gamma,\lambda)}=\sum_{l\ge0}(\gamma\lambda)^l\delta_{t+l},\qquad \delta_t=r_t+\gamma V(s_{t+1})-V(s_t) $$
+- *PPO clipped objective.* Derive the clip and discuss when it fails to bound the policy change.
+  $$ L^{\mathrm{CLIP}}=\mathbb{E}\big[\min\big(\rho_t\hat A_t,\ \mathrm{clip}(\rho_t,1\pm\epsilon)\hat A_t\big)\big] $$
+- *UCB regret.* Prove $O(\sqrt{KT\log T})$ regret for UCB1 using Hoeffding.
+
+*** Executable Lab / Implementation
+Value iteration and policy iteration on a stochastic gridworld. It checks the contraction property and cross-checks with model-free Q-learning.
+
+#+NAME: cs234-value-iteration
+#+BEGIN_SRC python
+import numpy as np
+
+def cs234_gridworld(slip=0.2, step_r=-0.04):
+    """4x4 grid. Goal (+1) at (0,3), pit (-1) at (1,3), wall at (1,1). Actions: 0=up 1=right 2=down 3=left."""
+    R_, C_ = 4, 4
+    wall, goal, pit = (1, 1), (0, 3), (1, 3)
+    cells = [(r, c) for r in range(R_) for c in range(C_) if (r, c) != wall]
+    idx = {s: i for i, s in enumerate(cells)}
+    moves = [(-1, 0), (0, 1), (1, 0), (0, -1)]
+    nS, nA = len(cells), 4
+    P, reward = np.zeros((nS, nA, nS)), np.full(nS, step_r)
+    reward[idx[goal]], reward[idx[pit]] = 1.0, -1.0
+    terminal = np.zeros(nS, bool); terminal[[idx[goal], idx[pit]]] = True
+    def move(s, a):
+        r, c = cells[s][0] + moves[a][0], cells[s][1] + moves[a][1]
+        return idx[(r, c)] if (r, c) in idx else s
+    for s in range(nS):
+        for a in range(nA):
+            if terminal[s]:
+                P[s, a, s] = 1.0
+                continue
+            P[s, a, move(s, a)] += 1 - slip
+            P[s, a, move(s, (a + 1) % 4)] += slip / 2
+            P[s, a, move(s, (a - 1) % 4)] += slip / 2
+    R = np.einsum("sat,t->sa", P, reward) * (~terminal)[:, None]    # expected reward on entering s'; 0 once absorbed
+    return cells, P, R, reward, terminal
+
+def cs234_value_iteration(P, R, gamma=0.99, tol=1e-10):
+    V, hist = np.zeros(P.shape[0]), []
+    while True:
+        Q = R + gamma * P @ V                                       # Bellman optimality backup
+        V_new = Q.max(1)
+        hist.append(np.abs(V_new - V).max())
+        V = V_new
+        if hist[-1] < tol:
+            return V, Q, hist
+
+def cs234_policy_iteration(P, R, gamma=0.99):
+    nS = P.shape[0]
+    pi = np.zeros(nS, int)
+    while True:
+        P_pi, R_pi = P[np.arange(nS), pi], R[np.arange(nS), pi]
+        V = np.linalg.solve(np.eye(nS) - gamma * P_pi, R_pi)        # exact policy evaluation
+        new_pi = (R + gamma * P @ V).argmax(1)
+        if np.array_equal(new_pi, pi):
+            return V, pi
+        pi = new_pi
+
+cs234_cells, cs234_P, cs234_R, cs234_reward, cs234_terminal = cs234_gridworld()
+cs234_gamma = 0.99
+cs234_V_vi, cs234_Q_vi, cs234_hist = cs234_value_iteration(cs234_P, cs234_R, cs234_gamma)
+cs234_V_pi, cs234_pi_pi = cs234_policy_iteration(cs234_P, cs234_R, cs234_gamma)
+assert np.allclose(cs234_V_vi, cs234_V_pi, atol=1e-6)
+cs234_ratios = np.array(cs234_hist[1:]) / np.array(cs234_hist[:-1])
+print(f"VI converged in {len(cs234_hist)} sweeps; max Bellman-residual contraction ratio {cs234_ratios.max():.3f} (<= gamma={cs234_gamma})")
+cs234_arrows = np.array(list("^>v<"))
+cs234_grid = np.full((4, 4), "#", dtype="<U1")
+for i, (r, c) in enumerate(cs234_cells):
+    cs234_grid[r, c] = "G" if cs234_reward[i] == 1 else "X" if cs234_reward[i] == -1 else cs234_arrows[cs234_Q_vi[i].argmax()]
+print("\n".join("".join(row) for row in cs234_grid))
+
+# model-free check: tabular Q-learning from sampled transitions only
+cs234_rng = np.random.default_rng(0)
+cs234_cum = cs234_P.cumsum(2)
+cs234_Q, cs234_visits = np.zeros_like(cs234_Q_vi), np.zeros_like(cs234_Q_vi)
+s = 0
+for step in range(300_000):
+    eps = max(0.05, 1 - step / 100_000)
+    a = cs234_rng.integers(4) if cs234_rng.random() < eps else int(cs234_Q[s].argmax())
+    s2 = int(np.searchsorted(cs234_cum[s, a], cs234_rng.random(), side="right").clip(0, len(cs234_cells) - 1))
+    cs234_visits[s, a] += 1
+    target = cs234_reward[s2] + (0.0 if cs234_terminal[s2] else cs234_gamma * cs234_Q[s2].max())
+    cs234_Q[s, a] += (1.0 / cs234_visits[s, a] ** 0.7) * (target - cs234_Q[s, a])
+    s = 0 if cs234_terminal[s2] else s2
+cs234_nt = ~cs234_terminal
+print("max |Q_learning - Q*| on non-terminal states:", f"{np.abs(cs234_Q[cs234_nt] - cs234_Q_vi[cs234_nt]).max():.3f}")
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+** TODO CS224R: Deep Reinforcement Learning                    :rl:llm:robotics:
+:PROPERTIES:
+:CUSTOM_ID: cs224r
+:COURSE_CODE: CS224R
+:PREREQUISITES: [[#cs229][CS229]] (or equivalent), deep learning and PyTorch ([[#cs230][CS230]]), some RL background ([[#cs234][CS234]], [[#cs221][CS221]] or Sutton & Barto)
+:STATUS: Not Started
+:RESOURCES: Course site (cs224r.stanford.edu), Sutton & Barto, Berkeley CS285 notes, Spinning Up in Deep RL, TRL/OpenRLHF docs
+:Effort: 60:00
+:END:
+- Course site: [[https://cs224r.stanford.edu][cs224r.stanford.edu]]
+- Videos (Stanford Online, YouTube search): [[https://www.youtube.com/results?search_query=Stanford+CS224R+Deep+Reinforcement+Learning][CS224R lectures]]
+
+*** Syllabus & Lecture Log [0/11]
+- [ ] Course intro and modelling behaviour (supervised learning vs RL)
+- [ ] Imitation learning (behavioural cloning, DAgger, expressive policies)
+- [ ] Policy gradients
+- [ ] Actor-critic methods
+- [ ] Off-policy RL (DQN, DDPG/TD3, SAC)
+- [ ] Offline RL
+- [ ] Model-based RL and planning
+- [ ] Goal-conditioned, multi-task and meta-RL
+- [ ] Exploration and hierarchical RL
+- [ ] RL for language models: RLHF, DPO, RLOO/GRPO, verifiable rewards
+- [ ] Robotics: sim-to-real, foundation models and VLAs for control
+
+*** Core Concepts & Math Derivations
+- *Policy gradient with reward-to-go.* Derive causality-based variance reduction.
+  $$ \nabla_\theta J=\mathbb{E}\Big[\sum_t\nabla_\theta\log\pi_\theta(a_t|s_t)\Big(\sum_{t'\ge t}\gamma^{t'-t}r_{t'}-b(s_t)\Big)\Big] $$
+- *Soft actor-critic objective.* Derive the soft Bellman backup.
+  $$ J(\pi)=\sum_t\mathbb{E}\big[r_t+\alpha\,\mathcal H(\pi(\cdot|s_t))\big] $$
+- *Distribution shift in behavioural cloning.* Prove the $O(\epsilon T^2)$ bound and why DAgger gives $O(\epsilon T)$.
+- *Bradley-Terry and DPO.* Derive the DPO loss by substituting the closed-form optimal policy into the preference likelihood.
+  $$ \mathcal L_{\mathrm{DPO}}=-\mathbb{E}\Big[\log\sigma\Big(\beta\log\tfrac{\pi_\theta(y_w|x)}{\pi_{\mathrm{ref}}(y_w|x)}-\beta\log\tfrac{\pi_\theta(y_l|x)}{\pi_{\mathrm{ref}}(y_l|x)}\Big)\Big] $$
+- *GRPO / RLOO advantages.* Derive group-relative baselines and compare their variance with a learned critic.
+  $$ \hat A_i=\frac{r_i-\mathrm{mean}(r_{1:G})}{\mathrm{std}(r_{1:G})} $$
+
+*** Executable Lab / Implementation
+A REINFORCE update with reward-to-go and a baseline on a corridor environment in PyTorch, plus Bradley-Terry and DPO loss sanity checks.
+
+#+NAME: cs224r-reinforce
+#+BEGIN_SRC python
+import math
+import numpy as np
+import torch, torch.nn as nn, torch.nn.functional as F
+
+class cs224r_Corridor:
+    """States 0..n-1. Start in the middle; reaching the right end pays +1, every step costs 0.01; 10% action slip."""
+    def __init__(self, n=9, max_steps=40, seed=0):
+        self.n, self.max_steps, self.rng = n, max_steps, np.random.default_rng(seed)
+    def reset(self):
+        self.s, self.t = self.n // 2, 0
+        return self.s
+    def step(self, a):                                    # a: 0 = left, 1 = right
+        move = 1 if a == 1 else -1
+        if self.rng.random() < 0.1:
+            move = -move
+        self.s = int(np.clip(self.s + move, 0, self.n - 1)); self.t += 1
+        done = self.s in (0, self.n - 1) or self.t >= self.max_steps
+        return self.s, (1.0 if self.s == self.n - 1 else -0.01), done
+
+def cs224r_collect(env, policy, n_traj, gamma=0.99):
+    S, A, G = [], [], []
+    with torch.no_grad():
+        for _ in range(n_traj):
+            s, done, ss, aa, rr = env.reset(), False, [], [], []
+            while not done:
+                logits = policy(F.one_hot(torch.tensor(s), env.n).float())
+                a = torch.distributions.Categorical(logits=logits).sample().item()
+                s2, r, done = env.step(a)
+                ss.append(s); aa.append(a); rr.append(r); s = s2
+            g, out = 0.0, []
+            for r in reversed(rr):                         # reward-to-go: G_t = r_t + gamma G_{t+1}
+                g = r + gamma * g
+                out.append(g)
+            S += ss; A += aa; G += out[::-1]
+    return torch.tensor(S), torch.tensor(A), torch.tensor(G, dtype=torch.float32)
+
+def cs224r_reinforce_step(policy, opt, env, n_traj=16):
+    """One REINFORCE update:  grad J ~ E[ sum_t grad log pi(a_t|s_t) (G_t - b) ]  with b = mean return."""
+    S, A, G = cs224r_collect(env, policy, n_traj)
+    logp = torch.distributions.Categorical(logits=policy(F.one_hot(S, env.n).float())).log_prob(A)
+    adv = (G - G.mean()) / (G.std() + 1e-8)
+    loss = -(logp * adv).mean()                           # minimise the negative surrogate
+    opt.zero_grad(); loss.backward(); opt.step()
+    return G.mean().item()
+
+def cs224r_evaluate(env, policy, n=300):
+    return float(np.mean([cs224r_collect(env, policy, 1)[2][0].item() for _ in range(n)]))
+
+torch.manual_seed(0)
+cs224r_env = cs224r_Corridor()
+cs224r_policy = nn.Sequential(nn.Linear(9, 32), nn.Tanh(), nn.Linear(32, 2))
+cs224r_opt = torch.optim.Adam(cs224r_policy.parameters(), lr=3e-2)
+cs224r_before = cs224r_evaluate(cs224r_env, cs224r_policy)
+for it in range(60):
+    cs224r_avg_ret = cs224r_reinforce_step(cs224r_policy, cs224r_opt, cs224r_env)
+cs224r_after = cs224r_evaluate(cs224r_env, cs224r_policy)
+print(f"start-state return  before: {cs224r_before:+.3f}   after 60 REINFORCE steps: {cs224r_after:+.3f}")
+assert cs224r_after > cs224r_before
+
+# --- preference-optimisation losses used for RL on language models ---
+def cs224r_bt_loss(r_w, r_l):                              # Bradley-Terry reward-model loss
+    return -F.logsigmoid(r_w - r_l).mean()
+
+def cs224r_dpo_loss(logp_w, logp_l, ref_w, ref_l, beta=0.1):
+    return -F.logsigmoid(beta * ((logp_w - ref_w) - (logp_l - ref_l))).mean()
+
+cs224r_lw, cs224r_ll = torch.tensor([-12.0, -9.5]), torch.tensor([-11.0, -10.0])          # sequence log-probs under pi_ref
+print("DPO loss at pi = pi_ref        :", round(cs224r_dpo_loss(cs224r_lw, cs224r_ll, cs224r_lw, cs224r_ll).item(), 4),
+      "(= ln 2 =", round(math.log(2), 4), ")")
+print("DPO loss after raising winners :", round(cs224r_dpo_loss(cs224r_lw + 3.0, cs224r_ll - 3.0, cs224r_lw, cs224r_ll).item(), 4))
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+** TODO AA274A: Principles of Robotic Autonomy                        :robotics:code:
+:PROPERTIES:
+:CUSTOM_ID: aa274a
+:COURSE_CODE: AA274A (cross-listed CS237A / EE260A)
+:PREREQUISITES: CS106A or equivalent, CME100 (calculus, linear algebra), CME106 (probability)
+:STATUS: Not Started
+:RESOURCES: Course site (stanfordasl.github.io/PoRA-I), "Principles of Robot Autonomy" textbook (Cambridge UP, free online), Thrun et al. "Probabilistic Robotics", Siegwart et al. "Introduction to Autonomous Mobile Robots", ROS documentation
+:Effort: 50:00
+:END:
+- Course site: [[https://stanfordasl.github.io/PoRA-I/aa274a_aut2526][stanfordasl.github.io/PoRA-I]] (older URL: [[http://asl.stanford.edu/aa274a][asl.stanford.edu/aa274a]])
+- Videos (YouTube search): [[https://www.youtube.com/results?search_query=Stanford+AA274A+Principles+of+Robotic+Autonomy][AA274A lectures]]
+
+*** Syllabus & Lecture Log [0/8]
+- [ ] Mobile robot kinematics (unicycle model), motion control and trajectory tracking
+- [ ] Motion planning: graph search, A*, PRM, RRT, kinodynamic planning
+- [ ] Robotic sensors and an introduction to computer vision (cameras, calibration)
+- [ ] Feature detection and image-based perception (classical and CNN-based)
+- [ ] Bayesian filtering: Kalman filter, EKF, particle filter
+- [ ] Localisation and SLAM (EKF-SLAM, graph-based SLAM)
+- [ ] State machines and system architecture; ROS
+- [ ] Lab: end-to-end autonomy stack on a mobile robot (simulation and hardware)
+
+*** Core Concepts & Math Derivations
+- *Unicycle model.* Derive the kinematics and the differential-flatness trajectory-tracking controller.
+  $$ \dot x=v\cos\theta,\quad \dot y=v\sin\theta,\quad \dot\theta=\omega $$
+- *Kalman filter.* Derive the update from Bayes' rule on Gaussians.
+  $$ K_t=\Sigma_{t|t-1}H^\top(H\Sigma_{t|t-1}H^\top+R)^{-1},\quad \mu_t=\mu_{t|t-1}+K_t(z_t-h(\mu_{t|t-1})) $$
+- *EKF linearisation.* Compute the motion Jacobian $F=\partial f/\partial x$ and the measurement Jacobian $H$ for range-bearing sensing.
+- *Pinhole camera.* Derive the projection and the calibration matrix.
+  $$ \lambda\begin{bmatrix}u\\v\\1\end{bmatrix}=K[R\mid t]\begin{bmatrix}X\\Y\\Z\\1\end{bmatrix} $$
+- *RRT\* optimality.* State the asymptotic optimality condition and the connection-radius schedule.
+  $$ r_n=\gamma\Big(\frac{\log n}{n}\Big)^{1/d} $$
+
+*** Executable Lab / Implementation
+EKF localisation of a unicycle robot with range-bearing landmark measurements, compared with dead reckoning. It prints RMSE and mean NEES (consistency).
+
+#+NAME: aa274a-ekf
+#+BEGIN_SRC python
+import numpy as np
+
+aa274a_wrap = lambda a: (a + np.pi) % (2 * np.pi) - np.pi
+
+def aa274a_motion(x, u, dt):
+    v, w = u
+    return np.array([x[0] + v * dt * np.cos(x[2]), x[1] + v * dt * np.sin(x[2]), aa274a_wrap(x[2] + w * dt)])
+
+def aa274a_ekf_step(mu, Sig, u, zs, lms, dt, sv, sw, Rm):
+    v, w = u
+    # --- predict: linearise f about the current mean
+    F = np.array([[1, 0, -v * dt * np.sin(mu[2])], [0, 1, v * dt * np.cos(mu[2])], [0, 0, 1]])
+    G = np.array([[dt * np.cos(mu[2]), 0], [dt * np.sin(mu[2]), 0], [0, dt]])
+    Q = G @ np.diag([sv ** 2, sw ** 2]) @ G.T + 1e-6 * np.eye(3)
+    mu, Sig = aa274a_motion(mu, u, dt), F @ Sig @ F.T + Q
+    # --- update: sequentially fuse each (range, bearing) measurement
+    for (j, z) in zs:
+        dx, dy = lms[j] - mu[:2]
+        r = np.hypot(dx, dy)
+        h = np.array([r, aa274a_wrap(np.arctan2(dy, dx) - mu[2])])
+        H = np.array([[-dx / r, -dy / r, 0], [dy / r ** 2, -dx / r ** 2, -1]])
+        S = H @ Sig @ H.T + Rm
+        K = Sig @ H.T @ np.linalg.inv(S)
+        innov = z - h; innov[1] = aa274a_wrap(innov[1])
+        mu = mu + K @ innov; mu[2] = aa274a_wrap(mu[2])
+        Sig = (np.eye(3) - K @ H) @ Sig @ (np.eye(3) - K @ H).T + K @ Rm @ K.T      # Joseph form
+    return mu, Sig
+
+aa274a_rng = np.random.default_rng(3)
+aa274a_lms = np.array([[10.0, 0.0], [0.0, 10.0], [-10.0, 0.0], [0.0, -10.0], [8.0, 8.0]])
+aa274a_dt, aa274a_T, aa274a_sv, aa274a_sw = 0.1, 600, 0.15, 0.08
+aa274a_Rm = np.diag([0.2 ** 2, np.deg2rad(3) ** 2])
+aa274a_x = np.array([5.0, 0.0, np.pi / 2])                       # ground truth
+aa274a_mu, aa274a_Sig = aa274a_x.copy(), np.diag([0.1, 0.1, 0.05]) ** 2
+aa274a_dr = aa274a_x.copy()                                      # dead-reckoning baseline
+aa274a_err_ekf, aa274a_err_dr, aa274a_nees = [], [], []
+for k in range(aa274a_T):
+    u = np.array([1.0, 0.2 * np.sin(0.02 * k) + 0.2])             # commanded (v, omega)
+    aa274a_x = aa274a_motion(aa274a_x, u + aa274a_rng.standard_normal(2) * [aa274a_sv, aa274a_sw], aa274a_dt)   # actual (noisy) motion
+    aa274a_dr = aa274a_motion(aa274a_dr, u, aa274a_dt)            # dead reckoning: integrate commanded controls only
+    zs = []
+    for j, l in enumerate(aa274a_lms):
+        d = l - aa274a_x[:2]
+        if np.hypot(*d) < 14.0:
+            z = np.array([np.hypot(*d), aa274a_wrap(np.arctan2(d[1], d[0]) - aa274a_x[2])]) \
+                + aa274a_rng.standard_normal(2) * np.sqrt(np.diag(aa274a_Rm))
+            zs.append((j, z))
+    aa274a_mu, aa274a_Sig = aa274a_ekf_step(aa274a_mu, aa274a_Sig, u, zs, aa274a_lms, aa274a_dt, aa274a_sv, aa274a_sw, aa274a_Rm)
+    e = aa274a_mu - aa274a_x; e[2] = aa274a_wrap(e[2])
+    aa274a_err_ekf.append(np.linalg.norm(e[:2])); aa274a_err_dr.append(np.linalg.norm(aa274a_dr[:2] - aa274a_x[:2]))
+    aa274a_nees.append(e @ np.linalg.inv(aa274a_Sig) @ e)
+aa274a_rmse = lambda a: float(np.sqrt(np.mean(np.square(a))))
+print(f"position RMSE  dead-reckoning: {aa274a_rmse(aa274a_err_dr):.2f} m   EKF: {aa274a_rmse(aa274a_err_ekf):.2f} m")
+print(f"mean NEES = {np.mean(aa274a_nees):.2f}  (consistent filter: ~3 for a 3-D state)")
+assert aa274a_rmse(aa274a_err_ekf) < 0.5 * aa274a_rmse(aa274a_err_dr)
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+** TODO AA228V: Validation of Safety-Critical Systems                :robotics:theory:
+:PROPERTIES:
+:CUSTOM_ID: aa228v
+:COURSE_CODE: AA228V (cross-listed CS238V)
+:PREREQUISITES: Probability, linear algebra, programming (the official materials use Julia), decision-making under uncertainty ([[#cs234][CS234]] / AA228 helpful)
+:STATUS: Not Started
+:RESOURCES: Course site (aa228v.stanford.edu), "Algorithms for Validation" (Kochenderfer, Katz, Corso, Moss; algorithmsbook.com/validation), "Algorithms for Decision Making"
+:Effort: 45:00
+:END:
+- Course site: [[https://aa228v.stanford.edu][aa228v.stanford.edu]] (textbook: [[https://algorithmsbook.com/validation/][algorithmsbook.com/validation]])
+- Videos (YouTube search): [[https://www.youtube.com/results?search_query=Stanford+AA228V+Validation+of+Safety+Critical+Systems][AA228V lectures]]
+
+*** Syllabus & Lecture Log [0/9]
+- [ ] Validation framework: system, environment, specifications, failure definitions
+- [ ] Property specification: safety, temporal logic (LTL/STL), robustness semantics
+- [ ] Falsification: direct sampling, optimisation-based and adaptive stress testing
+- [ ] Failure distribution and most-likely failure analysis
+- [ ] Rare-event simulation: importance sampling, cross-entropy method, multilevel splitting
+- [ ] Reachability analysis and neural-network verification (set propagation, bounds)
+- [ ] Formal and probabilistic model checking for discrete/stochastic systems
+- [ ] Runtime monitoring and explanation of failures
+- [ ] Safety cases and validation of autonomous systems in practice (aviation, driving)
+
+*** Core Concepts & Math Derivations
+- *Failure probability as an expectation.* Write $p_{\mathrm{fail}}$ as an indicator expectation and derive the standard-error / coefficient-of-variation blow-up for rare events.
+  $$ p_{\mathrm{fail}}=\mathbb{E}_{\tau\sim p}\big[\mathbb{1}\{\tau\notin\psi\}\big],\qquad \mathrm{CV}\approx\frac{1}{\sqrt{n\,p_{\mathrm{fail}}}} $$
+- *Importance sampling.* Derive the unbiased estimator and the optimal (zero-variance) proposal.
+  $$ \hat p=\frac1n\sum_i \frac{p(\tau_i)}{q(\tau_i)}\mathbb{1}\{\tau_i\notin\psi\},\qquad q^\star(\tau)\propto p(\tau)\mathbb{1}\{\tau\notin\psi\} $$
+- *Cross-entropy method.* Derive the update as KL minimisation within a parametric family.
+  $$ \theta^{(k+1)}=\arg\max_\theta\ \sum_{i\in\text{elite}} w_i\log q_\theta(\tau_i) $$
+- *STL robustness.* Define robust semantics for "always" and "eventually".
+  $$ \rho(\square\,\varphi,\tau)=\min_t\rho(\varphi,\tau_t),\qquad \rho(\lozenge\,\varphi,\tau)=\max_t\rho(\varphi,\tau_t) $$
+- *Reachability.* Write forward-reachable set propagation and an over-approximation (interval/zonotope) soundness argument.
+
+*** Executable Lab / Implementation
+Falsification and rare-event estimation on an adaptive-cruise-control toy system. The block compares direct Monte Carlo against cross-entropy-guided importance sampling and reports the effective sample size of the weights.
+
+#+NAME: aa228v-rare-event
+#+BEGIN_SRC python
+import numpy as np
+
+# Adaptive-cruise-control toy system.  Disturbance = lead-car acceleration, piecewise-constant over D = 5 segments of 2 s.
+# Nominal disturbance model: w ~ N(0, sigma^2 I_D).  Safety spec (STL):  always (gap > 0).
+CS228V_D, CS228V_HOLD, CS228V_DT, CS228V_SIGMA = 5, 20, 0.1, 2.5
+
+def cs228v_rollout(w):
+    """Vectorised simulator. w: (n, D). Returns robustness rho = min_t gap_t  (violation  <=>  rho <= 0)."""
+    n = w.shape[0]
+    gap, v_ego, v_lead = np.full(n, 20.0), np.full(n, 20.0), np.full(n, 20.0)
+    rho = gap.copy()
+    for t in range(CS228V_D * CS228V_HOLD):
+        a_ego = np.clip(0.4 * (gap - 15.0) + 1.0 * (v_lead - v_ego), -6.0, 3.0)    # PD gap controller + actuator limits
+        v_lead = np.maximum(0.0, v_lead + w[:, t // CS228V_HOLD] * CS228V_DT)
+        v_ego = np.maximum(0.0, v_ego + a_ego * CS228V_DT)
+        gap = gap + (v_lead - v_ego) * CS228V_DT
+        rho = np.minimum(rho, gap)
+    return rho
+
+def cs228v_log_weight(x, shift):
+    """log p(x) - log q(x) for p = N(0, s^2 I), q = N(shift, s^2 I)."""
+    return (((x - shift) ** 2).sum(1) - (x ** 2).sum(1)) / (2 * CS228V_SIGMA ** 2)
+
+def cs228v_direct_mc(n, seed=0):
+    rng = np.random.default_rng(seed)
+    p = (cs228v_rollout(rng.normal(0, CS228V_SIGMA, (n, CS228V_D))) <= 0).mean()
+    return p, np.sqrt(p * (1 - p) / n)
+
+def cs228v_importance_sampling(shift, n, seed=0):
+    rng = np.random.default_rng(seed)
+    x = shift + rng.normal(0, CS228V_SIGMA, (n, CS228V_D))
+    w = np.exp(cs228v_log_weight(x, shift))
+    est = (cs228v_rollout(x) <= 0) * w
+    ess = w.sum() ** 2 / (w ** 2).sum()                          # effective sample size of the weights (diagnostic)
+    return est.mean(), est.std(ddof=1) / np.sqrt(n), ess
+
+def cs228v_cross_entropy(n=5000, elite_frac=0.1, iters=30, seed=0):
+    """Multilevel cross-entropy method: shift the proposal mean until the elite set lies inside the failure region."""
+    rng = np.random.default_rng(seed)
+    m = np.zeros(CS228V_D)
+    for it in range(1, iters + 1):
+        x = m + rng.normal(0, CS228V_SIGMA, (n, CS228V_D))
+        rho = cs228v_rollout(x)
+        level = max(0.0, np.quantile(rho, elite_frac))            # intermediate level; the target level is 0
+        elite = rho <= level
+        lw = cs228v_log_weight(x, m)                              # likelihood ratio w.r.t. the nominal model
+        wt = np.exp(lw[elite] - lw[elite].max())
+        m = (wt[:, None] * x[elite]).sum(0) / wt.sum()
+        if level <= 0.0:
+            break
+    return m, it
+
+cs228v_p_mc, cs228v_se_mc = cs228v_direct_mc(2_000_000)
+print(f"direct MC (2e6 samples)        : p_fail = {cs228v_p_mc:.2e} +/- {cs228v_se_mc:.1e}")
+cs228v_shift, cs228v_iters = cs228v_cross_entropy()
+cs228v_p_is, cs228v_se_is, cs228v_ess = cs228v_importance_sampling(cs228v_shift, 20_000, seed=1)
+print(f"cross-entropy iterations       : {cs228v_iters};  failure-seeking lead acceleration per 2 s segment (m/s^2):")
+print("  ", np.round(cs228v_shift, 1))
+print(f"importance sampling (2e4 samp.): p_fail = {cs228v_p_is:.2e} +/- {cs228v_se_is:.1e}   (weight ESS = {cs228v_ess:.0f})")
+print(f"variance reduction per sample  : ~{(cs228v_se_mc ** 2 * 2_000_000) / (cs228v_se_is ** 2 * 20_000):.0f}x")
+#+END_SRC
+
+*** Paper Summaries & Reference Notes
+
+* Inbox                                                                 :meta:
+** Inbox: Papers
+Captured papers land here via =org-capture=. Refile them under the right course with =C-c C-w=.
+** Inbox: Session Logs
+Captured study sessions land here. Refile them under the matching course's "Syllabus & Lecture Log".
+
+* Appendix: Expansion Templates & Cheat Sheets                       :meta:
+:PROPERTIES:
+:CUSTOM_ID: appendix
+:END:
+In the templates below, every line starting with =*= or =#+= carries a leading comma. This is Org's standard escape inside source blocks. Put point in the block, press =C-c '= to open an unescaped edit buffer, copy the content, then paste it at the right level (=C-c C-x r=-style refile or plain yank).
+
+** Paper Template
+Paste under =*** Paper Summaries & Reference Notes= (level-4 entry, level-5 subsections).
+#+BEGIN_SRC org
+,**** TODO [Author Year] Paper Title                                    :paper:
+:PROPERTIES:
+:AUTHORS:    Last, F.; Last, F.
+:YEAR:       2026
+:VENUE:      arXiv / NeurIPS / ICML / ICLR / ...
+:URL:        https://arxiv.org/abs/XXXX.XXXXX
+:PDF:        [[file:~/papers/author_year.pdf]]
+:CITEKEY:    author2026keyword
+:COURSE:     [[#cs336][CS336]]
+:READ_DATE:  [2026-11-15 Sun]
+:RATING:     /5
+:END:
+,***** TL;DR
+One or two sentences: what did they do and why does it matter?
+,***** Problem & Motivation
+,***** Method / Key Equations
+$$ \mathcal{L}(\theta) = \cdots $$
+,***** Experiments & Results
+| Setup | Metric | Baseline | Ours |
+|-------+--------+----------+------|
+|       |        |          |      |
+,***** Critique / Limitations
+,***** Connections
+- Related notes: [[#cs229][CS229]], [[#cs224n][CS224N]]
+,***** Reproduction Notes
+,#+BEGIN_SRC python
+# minimal re-implementation or sanity check; keep names prefixed, e.g. paper_...
+,#+END_SRC
+,***** Flashcards                                                         :drill:
+,****** Question 1                                                        :drill:
+Front side of the card.
+,******* Answer
+Back side of the card.
+#+END_SRC
+
+** Study Session Log
+Paste under =*** Syllabus & Lecture Log= (level-4 entry). Clock in with =C-c C-x C-i=.
+#+BEGIN_SRC org
+,**** Session <2026-11-15 Sun>: Topic (lecture N / chapter X)
+:PROPERTIES:
+:COURSE:  [[#cs229][CS229]]
+:FOCUS:   /5
+:ENERGY:  /5
+:END:
+:LOGBOOK:
+CLOCK: [2026-11-15 Sun 09:00]--[2026-11-15 Sun 10:30] =>  1:30
+:END:
+- *Goal:* what I want to be able to do after this session
+- *Covered:* lecture / reading / exercises
+- *Derivation done:* link or inline $$ ... $$
+- *Code run:* [[#cs229][link to lab block]] or inline snippet
+- *Confusions / open questions:*
+  - [ ] Question to resolve
+- *Feynman summary (explain it in 3 sentences, no jargon):*
+- *Next actions:*
+  - TODO Implement ...
+  - TODO Re-derive ... from memory tomorrow
+- *Spaced-repetition prompts:* add =:drill:= cards under the course's paper notes
+#+END_SRC
+
+** Course Node Template (add a 15th course)
+#+BEGIN_SRC org
+,** TODO COURSE_CODE: Course Title                                   :tag1:tag2:
+:PROPERTIES:
+:CUSTOM_ID: coursecode
+:COURSE_CODE: COURSE_CODE
+:PREREQUISITES: [[#cs229][CS229]], ...
+:STATUS: Not Started
+:RESOURCES: textbook, notes, repos
+:Effort: 50:00
+:END:
+- Course site: [[https://example.stanford.edu][example.stanford.edu]]
+- Videos (Stanford Online, YouTube search): [[https://www.youtube.com/results?search_query=Stanford+COURSE_CODE][lectures]]
+
+,*** Syllabus & Lecture Log [0/N]
+- [ ] Module 1
+,*** Core Concepts & Math Derivations
+- *Concept.* Prompt.
+  $$ \cdots $$
+,*** Executable Lab / Implementation
+,#+NAME: coursecode-lab
+,#+BEGIN_SRC python
+# prefix all names with coursecode_
+,#+END_SRC
+,*** Paper Summaries & Reference Notes
+#+END_SRC
+
+** Org-mode Cheat Sheet
+| Key / Command           | Action                                                   |
+|-------------------------+----------------------------------------------------------|
+| =TAB= / =S-TAB=         | Cycle folding of the current / all headings              |
+| =C-c C-t=               | Cycle TODO state (TODO, IN-PROGRESS, REVIEW, DONE, ...)  |
+| =C-c C-c=               | Toggle checkbox, run block, recalc table, update drawer  |
+| =C-c C-x p=             | Set a property (=STATUS= offers a completion list)       |
+| =C-c C-q=               | Set tags on a heading                                    |
+| =C-c /=                 | Sparse tree (e.g. by tag =paper= or text search)         |
+| =C-c C-x C-l=           | Preview LaTeX fragments inline                           |
+| =C-c C-x C-i= / =C-o=   | Clock in / out                                           |
+| =C-c C-x C-u=           | Update dynamic blocks (dashboard, clocktable)            |
+| =C-c C-x C-c=           | Column view of properties (uses =#+COLUMNS:=)            |
+| =C-c C-w=               | Refile the subtree to another heading                    |
+| =C-c C-,=               | Insert a structure template (src, quote, example, ...)   |
+| =C-c C-l=               | Insert / edit link; =[[#custom_id]]= links inside the file |
+| =C-c a=                 | Agenda dispatcher (add this file to =org-agenda-files=)  |
+
+** Org-Babel Cheat Sheet
+| Key / Header                | Meaning                                                       |
+|-----------------------------+---------------------------------------------------------------|
+| =C-c C-c=                   | Execute the block at point                                    |
+| =C-c '=                     | Edit block in a native Python buffer (and escape commas)      |
+| =C-c C-v C-z=               | Jump to the =*ai-study*= session buffer                       |
+| =C-c C-v b=                 | Execute all blocks in the buffer (slow: GPU labs!)            |
+| =:session *ai-study*=       | Shared REPL, so variables persist (set globally in the header) |
+| =:results output / value=   | Capture stdout / the last expression                          |
+| =:exports both / code / results / none= | What goes to HTML/PDF export                      |
+| =:var x=table-name=         | Feed an Org table or named block result into code             |
+| =:eval never-export=        | Do not run on export                                          |
+| =#+CALL: name(arg=1)=       | Call a named block from elsewhere                             |
+
+Reset the session: =M-x kill-buffer RET *ai-study* RET=, then re-run [[#setup][the bootstrap block]].
+
+Plot to an inline image (matplotlib):
+#+BEGIN_SRC python :results value file :file figs/example-loss.png :exports results
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import os
+os.makedirs("figs", exist_ok=True)
+fig, ax = plt.subplots(figsize=(5, 3))
+xs = np.arange(1, 101)
+ax.plot(xs, 1.0 / np.sqrt(xs)); ax.set_xlabel("step"); ax.set_ylabel("loss")
+fig.savefig("figs/example-loss.png", dpi=150, bbox_inches="tight")
+"figs/example-loss.png"
+#+END_SRC
+
+** Math & Notation Cheat Sheet
+- Bayes and the chain rule:
+  $$ p(\theta\mid D)=\frac{p(D\mid\theta)p(\theta)}{p(D)},\qquad p(x_{1:T})=\prod_t p(x_t\mid x_{<t}) $$
+- Entropy, cross-entropy, KL:
+  $$ H(p)=-\sum_x p\log p,\quad H(p,q)=-\sum_x p\log q,\quad \mathrm{KL}(p\Vert q)=H(p,q)-H(p) $$
+- Softmax and its Jacobian:
+  $$ \mathrm{softmax}(z)_i=\frac{e^{z_i}}{\sum_j e^{z_j}},\qquad \frac{\partial s_i}{\partial z_j}=s_i(\delta_{ij}-s_j) $$
+- Matrix calculus essentials:
+  $$ \nabla_x\, a^\top x=a,\quad \nabla_x\, x^\top A x=(A+A^\top)x,\quad \nabla_X\, \mathrm{tr}(AX)=A^\top $$
+- Bellman optimality:
+  $$ Q^\star(s,a)=\mathbb{E}\big[r+\gamma\max_{a'}Q^\star(s',a')\big] $$
+- ELBO and attention:
+  $$ \log p(x)\ge\mathbb{E}_q\big[\log p(x,z)-\log q(z)\big],\qquad \mathrm{softmax}\!\Big(\tfrac{QK^\top}{\sqrt{d_k}}\Big)V $$
+- Training-compute rule of thumb: $C\approx 6ND$.
+
+** Weekly Review Checklist
+- [ ] Update =:STATUS:= on every course touched this week
+- [ ] Re-run =C-c C-x C-u= (dashboard) and glance at the clocktable
+- [ ] Refile everything from *Inbox*
+- [ ] Re-derive one result from memory (no notes), then diff against the notes
+- [ ] Re-run one lab with a changed hyperparameter and log what changed
+- [ ] Pick next week's single priority course
