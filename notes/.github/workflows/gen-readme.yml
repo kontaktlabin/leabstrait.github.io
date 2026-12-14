@@ -1,0 +1,33 @@
+name: Generate and Commit README
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  generate_and_commit_readme:
+    name: Generate and Commit README
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Generate README
+        run: python gen_readme.py
+
+      - name: Check for changes
+        id: check_changes
+        run: echo "::set-output name=changes::$(git status --porcelain README.md)"
+
+      - name: Commit README changes
+        if: steps.check_changes.outputs.changes != ''
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add README.md
+          git commit -m "Automatically generated README"
+          git push

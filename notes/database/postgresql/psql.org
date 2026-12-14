@@ -1,0 +1,235 @@
+#+TITLE: psql
+#+DATE: 2026 May 16, Saturday
+
+* PSQL
+** conninfo
+
+   this will have the different output using psql
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     psql --username=postgres --command='\conninfo'
+   #+END_SRC
+
+   #+RESULTS:
+   #+begin_example
+   Timing is on.
+   Null display is "∅".
+   Line style is unicode.
+            Connection Information
+         Parameter       │      Value
+   ──────────────────────┼─────────────────
+    Database             │ postgres
+    Client User          │ postgres
+    Socket Directory     │ /run/postgresql
+    Server Port          │ 5432
+    Options              │
+    Protocol Version     │ 3.0
+    Password Used        │ false
+    GSSAPI Authenticated │ false
+    Backend PID          │ 115502
+    SSL Connection       │ false
+    Superuser            │ on
+    Hot Standby          │ off
+   (12 rows)
+
+   #+end_example
+
+   #+HEADER: :cmdline --no-psqlrc :database postgres
+   #+HEADER: :results output table :eval no-export
+   #+BEGIN_SRC sql :engine postgresql :exports both
+     SELECT schemaname, tablename, tableowner from pg_tables LIMIT 5;
+   #+END_SRC
+
+   #+RESULTS:
+   | schemaname | tablename             | tableowner |
+   |------------+-----------------------+------------|
+   | pg_catalog | pg_statistic          | postgres   |
+   | pg_catalog | pg_type               | postgres   |
+   | pg_catalog | pg_foreign_table      | postgres   |
+   | pg_catalog | pg_authid             | postgres   |
+   | pg_catalog | pg_statistic_ext_data | postgres   |
+
+** interaction with os
+
+   psql can run shell commands
+
+   #+HEADER: :cmdline --no-psqlrc :database postgres
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sql :engine postgresql :exports both
+     \! ls
+   #+END_SRC
+
+   #+RESULTS:
+
+** loading from cmd
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     psql < filename
+     psql -f filename
+   #+END_SRC
+
+** set
+
+   show all the variables
+
+   \set VARNAME VALUE
+   \unset VARNAME
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     psql --username=postgres --no-psqlrc --command "\set"
+   #+END_SRC
+
+   #+RESULTS:
+   #+begin_example
+   AUTOCOMMIT = 'on'
+   COMP_KEYWORD_CASE = 'preserve-upper'
+   DBNAME = 'postgres'
+   ECHO = 'none'
+   ECHO_HIDDEN = 'off'
+   ENCODING = 'UTF8'
+   FETCH_COUNT = '0'
+   HIDE_TABLEAM = 'off'
+   HIDE_TOAST_COMPRESSION = 'off'
+   HISTCONTROL = 'none'
+   HISTSIZE = '500'
+   HOST = '/run/postgresql'
+   IGNOREEOF = '0'
+   LAST_ERROR_MESSAGE = ''
+   LAST_ERROR_SQLSTATE = '00000'
+   ON_ERROR_ROLLBACK = 'off'
+   ON_ERROR_STOP = 'off'
+   PIPELINE_COMMAND_COUNT = '0'
+   PIPELINE_RESULT_COUNT = '0'
+   PIPELINE_SYNC_COUNT = '0'
+   PORT = '5432'
+   PROMPT1 = '%/%R%x%# '
+   PROMPT2 = '%/%R%x%# '
+   PROMPT3 = '>> '
+   QUIET = 'off'
+   SERVER_VERSION_NAME = '18.4'
+   SERVER_VERSION_NUM = '180004'
+   SHOW_ALL_RESULTS = 'on'
+   SHOW_CONTEXT = 'errors'
+   SINGLELINE = 'off'
+   SINGLESTEP = 'off'
+   USER = 'postgres'
+   VERBOSITY = 'default'
+   VERSION = 'PostgreSQL 18.4 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 16.1.1 20260430, 64-bit'
+   VERSION_NAME = '18.4'
+   VERSION_NUM = '180004'
+   WATCH_INTERVAL = '2'
+   #+end_example
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     # test it in psql shell
+     psql --username=postgres --no-psqlrc --command "\echo :{?working_dir}; \set working_dir `pwd`; \echo :working_dir"
+   #+END_SRC
+
+   #+RESULTS:
+   : FALSE;
+
+** psqlrc
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     cat ~/.psqlrc
+   #+END_SRC
+
+   #+RESULTS:
+   #+begin_example
+   \timing
+
+   \setenv PAGER 'less -SF'
+
+   \encoding unicode
+   \pset numericlocale on
+   \pset null ∅
+   \pset linestyle unicode
+
+   \set COMP_KEYWORD_CASE upper
+   #+end_example
+
+** setting custom alias
+
+   #+HEADER: :cmdline --no-psqlrc :database postgres
+   #+HEADER: :results output:eval no-export
+   #+BEGIN_SRC sql :engine postgresql :exports both
+     \set top5 'SELECT tablename, pg_total_relation_size(schemaname||''.''||tablename) AS bytes FROM pg_tables ORDER BY bytes DESC LIMIT 5;'
+     :top5
+   #+END_SRC
+
+   #+RESULTS:
+   | tablename      |   bytes |
+   |----------------+---------|
+   | pg_proc        | 1294336 |
+   | pg_rewrite     |  753664 |
+   | pg_attribute   |  704512 |
+   | pg_description |  638976 |
+   | pg_statistic   |  294912 |
+
+** list
+
+   #+HEADER: :cmdline --no-psqlrc :database postgres
+   #+HEADER: :results output table :eval no-export
+   #+BEGIN_SRC sql :engine postgresql :exports both
+     \l
+   #+END_SRC
+
+   #+RESULTS:
+   | List of databases     |          |          |                 |             |             |        |           |                   |
+   |-----------------------+----------+----------+-----------------+-------------+-------------+--------+-----------+-------------------|
+   | Name                  | Owner    | Encoding | Locale Provider | Collate     | Ctype       | Locale | ICU Rules | Access privileges |
+   | conf@bpc              | rho      | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           |                   |
+   | conf@pug              | rho      | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           |                   |
+   | conf_old              | rho      | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           |                   |
+   | contrib_regression    | rho      | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           |                   |
+   | core                  | rho      | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           |                   |
+   | corpus                | rho      | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           |                   |
+   | dharma                | rho      | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           |                   |
+   | luna                  | rho      | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           |                   |
+   | postgres              | postgres | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           |                   |
+   | pug                   | rho      | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           |                   |
+   | rho                   | rho      | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           |                   |
+   | template0             | postgres | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           | =c/postgres       |
+   | postgres=CTc/postgres |          |          |                 |             |             |        |           |                   |
+   | template1             | postgres | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |        |           | =c/postgres       |
+   | postgres=CTc/postgres |          |          |                 |             |             |        |           |                   |
+
+** transaction savepoint
+
+   #+HEADER: :cmdline --no-psqlrc :database dharma
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sql :engine postgresql :exports both
+     BEGIN;
+     CREATE TABLE t (id int);
+     INSERTINTO t VALUES(1);
+   #+END_SRC
+
+   #+RESULTS:
+   : BEGIN
+   : CREATE TABLE
+
+   correct version
+
+   #+HEADER: :cmdline --no-psqlrc :database dharma
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sql :engine postgresql :exports both
+     BEGIN;
+     CREATE TABLE t (id int);
+     INSERT INTO t VALUES(1);
+     -- commit
+     ROLLBACK;
+     -- no change is saved
+   #+END_SRC
+
+   #+RESULTS:
+   : BEGIN
+   : CREATE TABLE
+   : INSERT 0 1
+   : ROLLBACK
+
+   \set ON_ERROR_ROLLBACK on

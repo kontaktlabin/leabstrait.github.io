@@ -1,0 +1,186 @@
+#+TITLE: config
+#+DATE: 2026 May 16, Saturday
+
+
+* SETUP
+** pg_ctl restart
+
+   #+NAME: pg-restart
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     pg18/bin/pg_ctl restart --pgdata=pg18/data --log=/tmp/dba1.log
+   #+END_SRC
+
+   #+RESULTS:
+   : waiting for server to shut down.... done
+   : server stopped
+   : waiting for server to start.... done
+   : server started
+
+* FILES
+** postgresql.conf
+
+   #+HEADER: :cmdline --username=postgres --no-psqlrc :database postgres
+   #+HEADER: :results output table :eval no-export
+   #+BEGIN_SRC sql :engine postgresql :exports both
+     show config_file;
+   #+END_SRC
+
+   #+RESULTS:
+   | config_file                                                    |
+   |----------------------------------------------------------------|
+   | /home/rho/Public/events/2026.05-dba1/pg18/data/postgresql.conf |
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     sed -n '/FILE LOCATIONS/,/PID/p' pg18/data/postgresql.conf
+   #+END_SRC
+
+   #+RESULTS:
+   #+begin_example
+   # FILE LOCATIONS
+   #------------------------------------------------------------------------------
+
+   # The default values of these variables are driven from the -D command-line
+   # option or PGDATA environment variable, represented here as ConfigDir.
+
+   #data_directory = 'ConfigDir'		# use data in another directory
+                                           # (change requires restart)
+   #hba_file = 'ConfigDir/pg_hba.conf'	# host-based authentication file
+                                           # (change requires restart)
+   #ident_file = 'ConfigDir/pg_ident.conf'	# ident configuration file
+                                           # (change requires restart)
+
+   # If external_pid_file is not explicitly set, no extra PID file is written.
+   #+end_example
+
+   main configuration file =postgresql.conf= can include additional config files
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     grep -E "^#?.*include" pg18/data/postgresql.conf
+   #+END_SRC
+
+   #+RESULTS:
+   : 							# can include strftime() escapes
+   :           # options include receipt, authentication, authorization,
+   : #include_dir = '...'			# include files ending in '.conf' from
+   : #include_if_exists = '...'		# include file only if it exists
+   : #include = '...'			# include file
+
+   to check the current settings in configuration files, from query
+
+   #+HEADER: :cmdline --username=postgres --no-psqlrc :database postgres
+   #+HEADER: :results output table :eval no-export
+   #+BEGIN_SRC sql :engine postgresql :exports both
+     SELECT sourceline, name, setting, applied, error
+     FROM pg_file_settings;
+   #+END_SRC
+
+   #+RESULTS:
+   | sourceline | name                       | setting            | applied | error |
+   |------------+----------------------------+--------------------+---------+-------|
+   |         65 | max_connections            | 100                | t       |       |
+   |        132 | shared_buffers             | 128MB              | t       |       |
+   |        155 | dynamic_shared_memory_type | posix              | t       |       |
+   |        271 | max_wal_size               | 1GB                | t       |       |
+   |        272 | min_wal_size               | 80MB               | t       |       |
+   |        645 | log_timezone               | Asia/Kathmandu     | t       |       |
+   |        687 | autovacuum_worker_slots    | 16                 | t       |       |
+   |        781 | datestyle                  | iso, mdy           | t       |       |
+   |        783 | timezone                   | Asia/Kathmandu     | t       |       |
+   |        797 | lc_messages                | en_US.UTF-8        | t       |       |
+   |        799 | lc_monetary                | en_US.UTF-8        | t       |       |
+   |        800 | lc_numeric                 | en_US.UTF-8        | t       |       |
+   |        801 | lc_time                    | en_US.UTF-8        | t       |       |
+   |        807 | default_text_search_config | pg_catalog.english | t       |       |
+
+** pg_settings
+
+   #+NAME: pg_settings
+   #+HEADER: :cmdline --username=postgres --no-psqlrc :database postgres
+   #+HEADER: :results output table :eval no-export
+   #+BEGIN_SRC sql :engine postgresql :exports both
+     SELECT name, unit, setting, boot_val, reset_val,
+            source, sourcefile, sourceline, pending_restart, context
+       FROM pg_settings
+      WHERE name = 'work_mem' \gx
+   #+END_SRC
+
+   #+RESULTS:
+   | name            | work_mem |
+   |-----------------+----------|
+   | unit            | kB       |
+   | setting         | 4096     |
+   | boot_val        | 4096     |
+   | reset_val       | 4096     |
+   | source          | default  |
+   | sourcefile      |          |
+   | sourceline      |          |
+   | pending_restart | f        |
+   | context         | user     |
+
+** order of applying settings
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     echo "include_dir = 'conf.d'" >> pg18/data/postgresql.conf
+     # less pg18/data/conf.d/work_mem.conf
+   #+END_SRC
+
+   create file with tee
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     mkdir --parent pg18/data/conf.d
+     echo work_mem=12MB | tee pg18/data/conf.d/work_mem.conf
+     echo work_mem=8MB | tee --append pg18/data/conf.d/work_mem.conf
+   #+END_SRC
+
+   #+RESULTS:
+   : work_mem=12MB
+   : work_mem=8MB
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     less pg18/data/conf.d/work_mem.conf
+   #+END_SRC
+
+   #+RESULTS:
+   : work_mem=12MB
+   : work_mem=8MB
+
+   #+HEADER: :cmdline --username=postgres --no-psqlrc :database postgres
+   #+HEADER: :results output table :eval no-export
+   #+BEGIN_SRC sql :engine postgresql :exports both
+     SELECT sourcefile, sourceline, name, setting, applied
+     FROM pg_file_settings WHERE sourcefile LIKE '%/work_mem.conf';
+   #+END_SRC
+
+   #+RESULTS:
+   | sourcefile                                                          | sourceline | name     | setting | applied |
+   |---------------------------------------------------------------------+------------+----------+---------+---------|
+   | /home/rho/Public/events/2026.05-dba1/pg18/data/conf.d/work_mem.conf |          1 | work_mem | 12MB    | f       |
+   | /home/rho/Public/events/2026.05-dba1/pg18/data/conf.d/work_mem.conf |          2 | work_mem | 8MB     | t       |
+
+
+   #+CALL: pg_settings()
+
+   #+RESULTS:
+   | name            | work_mem |
+   |-----------------+----------|
+   | unit            | kB       |
+   | setting         | 4096     |
+   | boot_val        | 4096     |
+   | reset_val       | 4096     |
+   | source          | default  |
+   | sourcefile      |          |
+   | sourceline      |          |
+   | pending_restart | f        |
+   | context         | user     |
+
+* META
+
+  # Local Variables:
+  # sql-postgres-program: "/home/rho/Public/events/2026.05-dba1/pg18/bin/psql"
+  # End:

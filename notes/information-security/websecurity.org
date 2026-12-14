@@ -1,0 +1,38 @@
+#+TITLE: Web Security
+#+DATE: 2026 September 18, Friday
+
+* Introduction to Web Security
+
+* HTTP Fundamentals
+** Request/Response Cycle
+** HTTP Methods (GET, POST, etc.)
+** Status Codes
+
+* Common Web Vulnerabilities
+
+** Injection Attacks
+*** SQL Injection (SQLi)
+*** Command Injection
+
+** Broken Access Control
+*** Insecure Direct Object References (IDOR)
+*** Privilege Escalation
+
+** Cross-Site Attacks
+*** Cross-Site Scripting (XSS)
+*** Cross-Site Request Forgery (CSRF)
+
+** Other Attacks
+*** Slow Loris Attack
+*** Session Hijacking
+
+* Defense Mechanisms
+
+** Authentication & Authorization
+** Content Security Policy (CSP)
+** Web Application Firewalls (WAF)
+** Input Validation & Sanitization
+
+* Advanced Topics
+** Web Service & Mobile Security
+** Application Layer Intrusion Detection

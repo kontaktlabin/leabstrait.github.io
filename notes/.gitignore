@@ -1,0 +1,10 @@
+# Key material — keep out of git
+information-security/pkcs.pem
+information-security/pkcs-pem.pub
+information-security/pkcs.pub
+information-security/test-key
+information-security/test-key.pub
+
+# Editor/backup files
+*.bak
+*~

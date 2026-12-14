@@ -1,0 +1,424 @@
+#+TITLE: Information Security Fundamentals
+#+DATE: 2026 September 18, Friday
+
+* OpenSSL
+
+** Asymmetric Keys & SSH
+
+Asymmetric keys, compared to symmetric keys, use a public/private key pair instead of the same key on both the receiver and sender sides.
+
+*** Relationship & Format Overview
+
+While **OpenSSL** and **OpenSSH** both handle asymmetric keys, they use different container formats at rest:
+- **OpenSSL (PKCS#8 + PEM):** Uses standardized ASN.1 structures wrapped in **PEM (Privacy-Enhanced Mail)** format—a text-based encoding standard that wraps Base64 binary data between `-----BEGIN ...-----` and `-----END ...-----` headers. It is designed for universal PKI interoperability across web servers, certificates, and applications.
+- **OpenSSH:** Uses a custom binary format (`-----BEGIN OPENSSH PRIVATE KEY-----`) optimized with a **bcrypt Key Derivation Function (KDF)** for superior brute-force resistance.
+- **The Bridge:** Despite container differences, the underlying mathematical keys are identical. `ssh-keygen -y` acts as a bridge, allowing OpenSSH tools to read external PKCS#8 files and extract their public components.
+
+*** 1. Native OpenSSH Key Generation (Ed25519)
+
+Generate a native OpenSSH key pair optimized for terminal authentication.
+
+#+NAME: generate a public/private key pair using OpenSSH
+#+HEADER: :results output :eval no-export
+#+BEGIN_SRC sh :exports both
+  # -t ed25519 : Specifies the modern curve-based algorithm
+  # -f test-key : Sets the target filename
+  # -N ""     : Sets an empty passphrase for automation
+  yes | ssh-keygen -f test-key -t ed25519 -N ""
+#+END_SRC
+
+#+RESULTS: generate a public/private key pair using OpenSSH
+#+begin_example
+Generating public/private ed25519 key pair.
+test-key already exists.
+Overwrite (y/n)? Your identification has been saved in test-key
+Your public key has been saved in test-key.pub
+The key fingerprint is:
+SHA256:YZF3bHc81FIObYeO180oQVPsWklb4X+rP0gAq6ueXcU labin@beta-lt-pc-002
+The key's randomart image is:
++--[ED25519 256]--+
+|        .. ooo+B+|
+|        .o. =.B+O|
+|        o.oo B %=|
+|       . o..o O =|
+|        S  E.=  o|
+|       .  . ..  o|
+|        ..  . .. |
+|      o..    ... |
+|    .+..     ....|
++----[SHA256]-----+
+#+end_example
+
+Inspect and validate public keys:
+
+#+NAME: generate public key from private
+#+HEADER: :results output :eval no-export
+#+BEGIN_SRC sh :exports both
+  # -y : Reads a private key and prints its OpenSSH public key to stdout
+  # these both should match
+  ssh-keygen -y -f test-key
+  cat test-key.pub
+#+END_SRC
+
+#+RESULTS: generate public key from private
+: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINKYujdcCMRBjmp+iq2qtei9uUX67ellkq8TB4d1gMZx labin@beta-lt-pc-002
+: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINKYujdcCMRBjmp+iq2qtei9uUX67ellkq8TB4d1gMZx labin@beta-lt-pc-002
+
+#+NAME: fingerprint
+#+HEADER: :results output :eval no-export
+#+BEGIN_SRC sh :exports both
+  # -l : Displays the fingerprint hash of the key
+  # ssh-keygen -l -f test-key
+  # ssh-keygen -l -f test-key.pub
+
+  # Validate that the derived public key matches the saved .pub file
+  # oneliner test
+  diff <(ssh-keygen -y -f test-key) test-key.pub && echo ok
+#+END_SRC
+
+#+RESULTS: fingerprint
+: 256 SHA256:YZF3bHc81FIObYeO180oQVPsWklb4X+rP0gAq6ueXcU labin@beta-lt-pc-002 (ED25519)
+: 256 SHA256:YZF3bHc81FIObYeO180oQVPsWklb4X+rP0gAq6ueXcU labin@beta-lt-pc-002 (ED25519)
+: ok
+#+END_SRC
+
+*** 2. Bridging OpenSSL PKCS#8 to OpenSSH
+
+Generate a standard unencrypted PKCS#8 key via OpenSSL (encoded in text PEM format) and bridge it into the OpenSSH ecosystem.
+
+#+HEADER: :results output :eval no-export
+#+BEGIN_SRC sh :exports both
+  # -algorithm ED25519 : Tells OpenSSL to use the Edwards curve
+  # -out pkcs.pem      : Outputs standard unencrypted PKCS#8 container in PEM text format
+  openssl genpkey -algorithm ED25519 -out pkcs.pem
+#+END_SRC
+
+#+RESULTS:
+
+Extract public components using both toolsets:
+
+#+NAME: generate public key
+#+HEADER: :results output :eval no-export
+#+BEGIN_SRC sh :exports both
+  # ssh-keygen reads the external PKCS#8 private key directly
+  ssh-keygen -y -f pkcs.pem
+
+  # Alternatively, use OpenSSL:
+  # -pubout    : Extracts public key instead of private
+  # -outform PEM : Wraps output in standard text PEM format
+  openssl pkey -in pkcs.pem -pubout -outform PEM -out pkcs-pem.pub
+  cat pkcs-pem.pub
+
+  ssh-keygen -i -m PKCS8 -f pkcs-pem.pub > pkcs.pub  # ssh-keygen compatible
+  cat pkcs.pub
+  # All 3 above must be same
+
+  # Verify fingerprint of the PKCS#8 file using ssh-keygen
+  ssh-keygen -l -f pkcs.pem
+#+END_SRC
+
+#+RESULTS: generate public key
+: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMYs/ihrzevgkDP0SdYTbM4756OisNFMNbMhhfU4NKTY
+: -----BEGIN PUBLIC KEY-----
+: MCowBQYDK2VwAyEAxiz+KGvN6+CQM/RJ1hNszjvno6Kw0Uw1syGF9Tg0pNg=
+: -----END PUBLIC KEY-----
+: 256 SHA256:i3BVLf+7T8yc3WvhxebIcWibqPGwwD9qdtfFo0SuVbM no comment (ED25519)
+
+#+HEADER: :results output :eval no-export
+#+BEGIN_SRC sh :exports both
+  ssh-keygen -l -f pkcs.pem
+#+END_SRC
+
+#+RESULTS:
+
+*** 3. High-Security RSA Key Generation (PKCS#8)
+
+Generate an ultra-secure RSA key using `openssl genpkey`, which natively outputs clean PKCS#8 structures wrapped in PEM without legacy baggage.
+
+#+HEADER: :results output :eval no-export
+#+BEGIN_SRC sh :exports both
+  # -pkeyopt rsa_keygen_bits:4096 : Enforces a massive 4096-bit modulus for max longevity
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out rsa_private
+  echo "RSA private key generated successfully."
+#+END_SRC
+
+#+RESULTS:
+: RSA private key generated successfully.
+
+Extract the corresponding RSA public key:
+
+#+NAME: extract rsa public key
+#+HEADER: :results output :eval no-export
+#+BEGIN_SRC sh :exports both
+  openssl pkey -in rsa_private -pubout -out rsa_public
+  cat rsa_public
+#+END_SRC
+
+#+RESULTS: extract rsa public key
+: -----BEGIN PUBLIC KEY-----
+: MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...
+: -----END PUBLIC KEY----
+
+*** 4. RSA Management and Conversions
+
+#+NAME: rsa-management
+#+BEGIN_SRC sh :results output :dir /tmp/
+  # Generate a key pair with RSA and options
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out fonepay
+  
+  # Extract public key from private key
+  openssl pkey -in fonepay -pubout -out fonepay.pub
+  
+  # To encrypt private key
+  openssl pkey -in fonepay -aes256 -out fonepay.enc
+  
+  # Inspect with file commands
+  file fonepay
+  file fonepay.enc
+  file fonepay.pub
+  
+  # To convert private key into PKCS#8 format
+  # Inspect text content
+  openssl pkcs8 -in fonepay.enc -noout -text
+  
+  # Into a file (PKCS#8 format, unencrypted)
+  openssl pkcs8 -topk8 -nocrypt -in fonepay -out fonepay_pkcs8
+  
+  # Verify conversion
+  diff --report-identical-files fonepay fonepay_pkcs8
+  
+  # To get private key from encrypted key
+  openssl pkcs8 -in fonepay.enc -out decrypted_private.key
+  # Or alternatively:
+  openssl pkey -in fonepay.enc -out decrypted_private.key
+#+END_SRC
+
+*** File Permissions
+
+Private keys must be protected with restrictive permissions to prevent unauthorized access.
+
+#+BEGIN_SRC sh
+  chmod 600 <private_key_file>
+#+END_SRC
+
+Both unencrypted and encrypted private keys should have `600` (read/write for owner only) permissions. Using wider permissions is unsafe as it allows other users on the system to read the sensitive material.
+
+** SSH Agent
+
+#+BEGIN_SRC sh :results output :eval no-export
+  ssh-add -l
+#+END_SRC
+
+#+RESULTS:
+: 256 SHA256:FlWdeTJ5qJBIw90/vdWFJW/rpTs5xmPBWzRXkdm+EKI ops-key (ED25519)
+: 3072 SHA256:qYx8NZoEGfoHIeARVvGVgbxaZV+Dtj2oWpumzuaTrOY rho@aero13 (RSA)
+#+END_SRC
+
+#+BEGIN_SRC sh :results output :eval no-export
+  2>&1 ssh-add -T test-key.pub
+  # This failed because the key was never added to the agent
+#+END_SRC
+
+#+RESULTS:
+: Agent signature failed for test-key.pub: agent refused operation
+#+END_SRC
+
+** Key Generation & Randomness
+
+#+NAME: random-passwords
+#+BEGIN_SRC sh :results output
+  openssl rand -base64 8
+#+END_SRC
+
+#+RESULTS: random-passwords
+: kAnDlmGM3k4=
+#+END_SRC
+
+#+NAME: hex-examples
+#+BEGIN_SRC sh :results output
+  echo -n "SUBMARINE" | hexdump -C
+  echo
+  echo -n "SUBMARINE" | hexdump -e '"%x"'
+#+END_SRC
+
+#+RESULTS: hex-examples
+: 00000000  53 55 42 4d 41 52 49 4e  45                       |SUBMARINE|
+: 00000009
+: 
+: 4d4255534e49524145
+#+END_SRC
+
+#+NAME: hex-string-conversion
+#+BEGIN_SRC sh :results output
+  echo "hello, climagic" | od -t x1 -A"n" | tr "\n" " " | tr -d " " | sed 's/../"\\x"&/g' | xargs echo -e
+#+END_SRC
+
+#+RESULTS: hex-string-conversion
+: hello, climagic
+: 
+#+END_SRC
+
+** Encryption (AES)
+
+#+NAME: encrypt
+#+BEGIN_SRC sh :results output
+  echo hello | openssl aes-128-ecb -k "key" | openssl aes-128-ecb -d -k "key"
+#+END_SRC
+
+#+RESULTS: encrypt
+: hello
+#+END_SRC
+
+#+NAME: encrypt-with-salt
+#+BEGIN_SRC sh :results output
+  echo world | openssl aes-128-ecb -salt -k "key" | openssl aes-128-ecb -d -k "key"
+#+END_SRC
+
+#+RESULTS: encrypt-with-salt
+: world
+#+END_SRC
+
+#+NAME: ebc-mode-test
+#+BEGIN_SRC sh :results output
+  echo wind | openssl enc -aes-128-ecb -k "key" | openssl enc -aes-128-ecb -d -k "key"
+  echo wild | openssl aes-128-ecb -a -k "key" | openssl aes-128-ecb -a -d -k "key"
+#+END_SRC
+
+#+RESULTS: ebc-mode-test
+: wind
+: wild
+#+END_SRC
+
+** Certificate & TLS Inspection
+
+#+NAME: openssl-details
+#+BEGIN_SRC sh :results output
+  # Function to view certificate details
+  openssl_details_on(){
+    file_to_details_on="$1"
+    openssl x509 -text -noout -in ${file_to_details_on}
+  }
+  # Note: This function needs to be used in a shell environment
+#+END_SRC
+
+#+NAME: generate-test-certs
+#+BEGIN_SRC sh :results output :dir /tmp/
+  # Generate test SSL certificates for local testing (e.g., mongodb)
+  TMP_DIR=/tmp/mongocerts/
+  mkdir -p $TMP_DIR
+  cd $TMP_DIR
+  DAYS=1825
+
+  openssl req -newkey rsa:2048 -new -x509 -days $DAYS -nodes -out mongodb-cert.crt -keyout mongodb-cert.key
+  cat mongodb-cert.key mongodb-cert.crt > mongodb.pem
+#+END_SRC
+
+#+NAME: get-ssl-info
+#+BEGIN_SRC sh :results output
+  # Get SSL info from a URL
+  get_ssl_info(){
+    SERVER_NAME=${1:-thapakazi.github.io}
+    HOST_NAME=${2:-$SERVER_NAME}
+    SSL_PORT=${3:-443}
+
+    echo | openssl s_client \
+    -servername $SERVER_NAME \
+    -connect $HOST_NAME:$SSL_PORT 2>/dev/null \
+    | openssl x509 -noout -dates
+  }
+  # Example usage:
+  # get_ssl_info api.nepseguide.com api.nepseguide.com 443
+#+END_SRC
+
+** Transport Layer Security (TLS)
+
+For the actual generation commands, refer to the documentation of the implementation:
+- OpenSSL
+- GnuTLS
+- Network Security Services (NSS)
+- mbed TLS
+
+Tip: Since 2015, you can obtain free certificates from the Let's Encrypt certificate authority using the ACME protocol.
+
+*** Self-Signed TLS Certificates
+
+Create a private key and self-signed certificate. This is adequate for most installations that do not require a CSR (Certificate Signing Request).
+
+#+BEGIN_SRC sh :results output
+  # Create a self-signed certificate
+  mkdir -p certs
+  openssl req -new -newkey rsa:4096 -x509 -sha256 -days 365 -nodes -out MyCertificate.crt -keyout MyKey.key
+  # Secure the private key
+  chmod 400 MyKey.key
+  chmod 444 MyCertificate.crt
+#+END_SRC
+
+* GnuPG (GPG)
+
+#+BEGIN_SRC sh :results output :dir /tmp/
+  echo "hello" > plaintext
+  gpg --symmetric plaintext  # encrypt
+  gpg --decrypt plaintext.gpg # decrypt
+#+END_SRC
+
+#+RESULTS:
+
+#+BEGIN_SRC sh :results output
+  wget https://download.jitsi.org/jitsi-key.gpg.key
+#+END_SRC
+
+#+RESULTS:
+#+END_SRC
+
+** Checking GPG Keys
+
+#+BEGIN_SRC python :results output
+  # Note: This requires gpg to be installed and configured
+  # (Placeholder for logic used in original)
+  import subprocess
+  # gpg jitsi-key.gpg.key
+  # gpg --search email
+#+END_SRC
+
+* Network & System Security
+
+** iptables
+
+# Drop SSH access
+# $ iptables -A INPUT -p tcp --dport 22 -j DROP
+
+# For persistent effect, add to startup scripts (e.g., /etc/rc.local)
+
+# Deny All
+# $ sed "s/\# ALL\: PARANOID/ALL\: PARANOID/" /etc/hosts.deny
+
+# Allow List
+# echo "192.168.10.15" >> /etc/hosts.allow
+
+** Other Tools
+
+#+BEGIN_SRC sh :results output
+  openssl s_client -connect api.nepseguide.com:443 -servername example.com -showcerts </dev/null 2>/dev/null | openssl x509 -text -noout | grep -A 1 Serial\ Number | tr -d '\r'
+  curl -XPOST -d 'fqdn=letsencrypt.org' https://checkhost.unboundtest.com/checkhost
+#+END_SRC
+
+* Privacy
+
+** Seahorse
+
+#+BEGIN_EXAMPLE
+seahorse {
+    # Password and Encryption Keys tool
+    Sync and Publish Keys >> hkp://keyserver.ubuntu.com
+}
+#+END_EXAMPLE
+
+** OpenPGP
+
+#+BEGIN_EXAMPLE
+gpg {
+    # GNU Privacy Guard using OpenPGP
+    --gen-key      # Generate key
+    --fingerprint  # List all keys
+}
+#+END_EXAMPLE

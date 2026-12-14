@@ -1,0 +1,143 @@
+#+TITLE: compile
+#+DATE: 2026 May 16, Saturday
+
+
+# (setq sql-postgres-program "/usr/local/bin/psql") ;; For macOS/Linux (adjust path as needed)
+
+
+* COMPILE
+** archlinux
+
+   for this course [[file:arch.sh]]
+
+   #+BEGIN_SRC sh :exports both
+     git clone https://gitlab.archlinux.org/archlinux/packaging/packages/postgresql pkg.psql
+   #+END_SRC
+
+   #+RESULTS:
+
+* RUNNING
+** initdb
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     PATH_pgdata="$(realpath pg18/data)"
+     mkdir --verbose --parent $PATH_pgdata
+   #+END_SRC
+
+   #+RESULTS:
+   : mkdir: created directory '/home/rho/Public/events/2026.05-dba1/pg18/data'
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     PATH_pgdata="$(realpath pg18/data)"
+     # initdb --locale=C.UTF-8 --encoding=UTF8 --pgdata=$PATH_pgdata
+     pg18/bin/initdb --username=postgres --data-checksums --pgdata=$PATH_pgdata
+   #+END_SRC
+
+   #+RESULTS:
+   : The files belonging to this database system will be owned by user "rho".
+   : This user must also own the server process.
+   :
+   : The database cluster will be initialized with locale "en_US.UTF-8".
+   : The default database encoding has accordingly been set to "UTF8".
+   : The default text search configuration will be set to "english".
+   :
+   : Data page checksums are enabled.
+   :
+
+** set path
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     export PGDATA="$(realpath pg18/data)"
+     export PATH="$(realpath pg18/bin)":$PATH
+   #+END_SRC
+
+** pg_ctl start
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     pg18/bin/pg_ctl start --pgdata=pg18/data --log=/tmp/dba1.log
+   #+END_SRC
+
+   #+RESULTS:
+   : waiting for server to start.... done
+   : server started
+
+   #+HEADER: :results output :eval no
+   #+BEGIN_SRC sh :exports both
+     systemctl cat postgresql  # for reference
+   #+END_SRC
+
+** pg_ctl status
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     export PGDATA="$(realpath pg18/data)"
+     pg18/bin/pg_ctl status
+   #+END_SRC
+
+   #+RESULTS:
+   : pg_ctl: server is running (PID: 254038)
+   : /home/rho/Public/events/2026.05-dba1/pg18/bin/postgres "-D" "pg18/data"
+
+** check-config
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     pg18/bin/pg_config --configure | sed "s/'\([^']*\)'/&\n/g"
+   #+END_SRC
+
+   #+RESULTS:
+   :  '--prefix=/home/rho/Public/events/2026.05-dba1/pg18'
+   :  '--with-pgport=5555'
+   :
+
+** psql
+
+   check if it is working
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     pg18/bin/psql --username postgres --port=5555 --command 'SELECT now();'
+   #+END_SRC
+
+   #+RESULTS:
+   : Timing is on.
+   : Null display is "∅".
+   : Line style is unicode.
+   :                now
+   : ──────────────────────────────────
+   :  2026-05-16 13:32:39.637701+05:45
+   : (1 row)
+   :
+   : Time: 2.029 ms
+
+   #+HEADER: :cmdline --username=postgres --port=5555 --no-psqlrc :database postgres
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sql :engine postgresql :exports both
+     SELECT now()
+   #+END_SRC
+
+   #+RESULTS:
+   : now
+   : 2026-05-16 13:44:08.838926+05:45
+
+** pg_ctl stop
+
+   #+HEADER: :results output :eval no-export
+   #+BEGIN_SRC sh :exports both
+     export PGDATA="$(realpath pg18/data)"
+     pg18/bin/pg_ctl stop
+   #+END_SRC
+
+   #+RESULTS:
+   : waiting for server to shut down.... done
+   : server stopped
+
+* META
+
+  # Local Variables:
+  # sql-postgres-program: "/home/rho/Public/events/2026.05-dba1/pg18/bin/psql"
+  # End:

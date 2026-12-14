@@ -1,0 +1,115 @@
+
+clum / YouTube
+
+Repository containing examples and code that accompany YouTube videos and lectures.
+Wolfram Language 63 18 Updated on May 6
+shalva97 / kde-configuration-files
+
+KDE plasma configuration files
+Shell 1,067 64 Updated on Feb 27, 2025
+Misterio77 / nix-starter-configs
+
+Simple and documented config templates to help you get started with NixOS + home-manager + flakes. All the boilerplate you need!
+Nix 3,836 176 Updated on Apr 24
+codingforentrepreneurs / Django-Rest-Framework-Tutorial
+
+Learn how to build REST APIs with Django & the Django Rest Framework.
+Python 406 229 Updated on May 21, 2023
+API-Imperfect / authors-haven-api-A Detailed API built with Django, Docker,Celery,Redis, Nginx, Django Rest Framework and more...Python 31 30 Updated on May 7, 2022
+LukeSmithxyz / latex-templates
+
+My LaTeX templates, bibliography file, etc.
+TeX 217 51 Updated on Jul 2, 2022
+Sanjeev-Thiyagarajan / fastapi-course
+Python 1,149 562 Updated on Aug 10, 2024
+karpathy / micrograd
+
+A tiny scalar-valued autograd engine and a neural net library on top of it with PyTorch-like API
+Jupyter Notebook 17,566 2,798 Updated on Aug 3
+karpathy / nn-zero-to-hero
+
+Neural Networks: Zero to Hero
+Jupyter Notebook 24,419 3,570 Updated on Aug 18, 2024
+karpathy / makemore
+
+An autoregressive character-level language model for making more things
+Python 4,272 1,050 Updated on Jun 5, 2024
+karpathy / ng-video-lecture
+Python 4,975 1,366 Updated on Jan 31, 2024
+karpathy / nanoGPT
+
+The simplest, fastest repository for training/finetuning medium-sized GPTs.
+Python 63,188 10,869 Updated on Nov 13, 2025
+karpathy / minGPT
+
+A minimal PyTorch re-implementation of the OpenAI GPT (Generative Pretrained Transformer) training
+Python 24,896 3,328 Updated on Aug 15, 2024
+ByteByteGoHq / system-design-101
+
+Explain complex systems using visuals and simple terms. Help you prepare for system design interviews.
+89,342 9,919 Updated on Apr 4, 2025
+poteto / hiring-without- Companies that don't have a broken hiring process
+JavaScript 52,142 3,938 Updated last month
+kahun / awesome-sysadmin
+
+A curated list of amazingly awesome open source sysadmin resources inspired by Awesome PHP.
+24,342 2,888 Updated on Mar 27, 2024
+awesome-selfhosted / awesome-selfhosted
+
+A list of Free Software network services and web applications which can be hosted on your own servers
+319,939 15,032 Updated 2 days ago
+tldr-devops / startpack
+
+Selfhosted tech starter pack for development of new project or startup
+Shell 1,251 65 Updated on Jul 17, 2023
+rossant / awesome-math
+
+A curated list of awesome mathematics resources
+Python 16,447 1,610 Updated on Aug 14
+rhoit / dot-emacs
+
+my emacs config :godmode:
+Emacs Lisp 23 5 Updated 7 hours ago
+Developer-Y / cs-video-courses
+
+List of Computer Science courses with video lectures.
+83,525 11,491 Updated 8 hours ago
+seknox / trasa
+
+Zero Trust Service Access
+Go 379 71 Updated on Dec 22, 2021
+foambubble / foam
+
+A personal knowledge management and sharing system for VSCode
+TypeScript 17,405 779 Updated 2 weeks ago
+rahrang / react-markdown-example
+
+A guide on how to use markdown files in your react app.
+JavaScript 6 Updated on Jan 6, 2018
+microsoft / winget-cli
+
+WinGet is the Windows Package Manager. This project includes a CLI (Command Line Interface), PowerShell modules, and a COM (Component Object Model) API (Application Programming Interface).
+C++ 26,432 1,795 Updated yesterday
+gitname / react-gh-pages
+
+Deploying a React App (created using create-react-app) to GitHub Pages
+TypeScript 6,957 965 Updated on Dec 10, 2024
+caramelomartins / awesome-linters
+
+A community-driven list of awesome linters.
+1,099 111 Updated on Aug 7, 2024
+analysis-tools-dev / static- A curated list of static analysis (SAST) tools and linters for all programming languages, config files, build tools, and more. The focus is on tools which improve code quality.
+Rust 14,783 1,510 Updated 34 minutes ago
+ripienaar / free-for-dev
+
+A list of SaaS, PaaS and IaaS offerings that have free tiers of interest to devops and infradev
+HTML 137,704 14,505 Updated 12 hours ago
+codecrafters-io / build-your-own-x
+
+Master programming by recreating your favorite technologies from scratch.
+Markdown 547,910 51,530 Updated on Jul 15analysis
+
+whiteboards
+
+live
+
