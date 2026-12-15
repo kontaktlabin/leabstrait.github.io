@@ -1,0 +1,36 @@
+name: Generate and Commit cv
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  generate_and_commit_cv:
+    name: Generate and Commit cv
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies with pip
+        run: pip install -r requirements.txt
+
+      - name: Generate cv
+        run: python gen_cv.py
+
+      - name: Check for changes
+        id: check_changes
+        run: echo "::set-output name=changes::$(git status --porcelain)"
+
+      - name: Commit cv changes
+        if: steps.check_changes.outputs.changes != ''
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add .
+          git commit -m "Automatically generated cv"
+          git push
