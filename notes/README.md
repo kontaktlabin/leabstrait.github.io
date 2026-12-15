@@ -1,5 +1,6 @@
 ## Notes
 
+  - [AGENTS](AGENTS.md)
 
 ### ai-machine-learning
   - [bookmarks](ai-machine-learning/bookmarks.md)
@@ -19,6 +20,14 @@
   - [gpg-signing-git-commits-tags](git/gpg-signing-git-commits-tags.md)
   - [test-merge](git/test-merge.md)
 
+### information-security
+
+### gpg
+  - [gpg-quickstart](information-security/gpg/gpg-quickstart.md)
+
+### pass
+  - [using-pass-password-manager](information-security/pass/using-pass-password-manager.md)
+
 ### mathematics
   - [calculus](mathematics/calculus.md)
   - [engineering-mathematics](mathematics/engineering-mathematics.md)
@@ -36,14 +45,6 @@
 
 ### quantum-computing
   - [bookmarks](quantum-computing/bookmarks.md)
-
-### security
-
-### gpg
-  - [gpg-quickstart](security/gpg/gpg-quickstart.md)
-
-### pass
-  - [using-pass-password-manager](security/pass/using-pass-password-manager.md)
 
 ### software-dev
   - [bookmarks](software-dev/bookmarks.md)
